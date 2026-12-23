@@ -18,29 +18,15 @@ Include:
 
 ## Trust model
 
-The default template is a static browser application with no backend. Its primary protections are:
+Schema Diff is a static, single-HTML browser app. It has no backend, account, analytics, WebRTC pairing or runtime CDN dependency. Selecting a file does not upload it. The app reads files with browser file APIs, and its content security policy sets `connect-src 'none'`. Visiting the GitHub Pages URL requires an initial HTML download; opening a saved HTML file does not.
 
-- No ordinary runtime CDN/API connection (`connect-src 'none'`). Optional peer-to-peer WebRTC must be explicit in the product specification and must not introduce hidden signaling/STUN/TURN services.
-- Explicitly pinned and embedded third-party files.
-- Committed `dependencies.lock.json` tarball SHA-256 values verified before embedding.
-- SHA-256 records in the generated dependency manifest.
-- No analytics, telemetry, remote fonts, or silent update checks.
-- User-initiated downloads rather than automatic uploads.
+The only local-storage preference is the interface language. Selected files, inferred schemas, previews and manual rename confirmations are kept in page memory, not restored on reload. Reports are created only when requested. They do not include preview rows, but source filenames and column names can identify a dataset. Screen filters do not redact exports.
 
-A generated HTML file is executable code. Distribute it through a trusted channel and verify hashes for high-trust workflows.
-
-If an app uses `components/webrtc-qr-pairing.html`, treat the paired browser as an explicit data recipient. “No server upload” does not mean “data never leaves this device.” Keep the manual signaling and `iceServers: []` boundary visible in the UI/help text, and do not silently add STUN/TURN later.
+A downloaded HTML file contains executable code. Obtain it from the repository or its GitHub Releases; compare its SHA-256 against the release asset digest when verifying a download.
 
 ## Input files
 
-Applications created from this template may parse untrusted local files. Implementations should:
-
-- Validate type, size, and structure before expensive processing.
-- Avoid unbounded allocation or recursion.
-- Handle malformed data without exposing stack traces to users.
-- Release Blob URLs, workers, canvas resources, and large buffers.
-- Make destructive transformations reversible where practical.
-- Never upload a selected file unless the product explicitly requires it and the user is clearly informed.
+Parquet comparisons read metadata. Opening a preview can read entire compressed column chunks. Text schemas require reading sample records; selecting all records or opening a wide preview can increase memory use. If the browser cannot read a file or decode its row preview, try a known-good file or continue with the available schema. Use synthetic or redacted examples when reporting a problem.
 
 ## Dependency review
 

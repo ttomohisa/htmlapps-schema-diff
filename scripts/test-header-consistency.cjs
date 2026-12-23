@@ -69,8 +69,12 @@ for (const artifact of artifactPaths.length ? artifactPaths : [path.join(root, '
     assert.equal(button.getAttribute('aria-label'),'英語に切り替え');assert.equal(button.title,'英語に切り替え');
     const help=h.get(helpId);assert.equal(help.getAttribute('aria-label'),'使い方と注意事項');assert.equal(help.title,'使い方と注意事項');
   });
-  test(`${artifact}: synchronized three-part version`,()=>{
+  test(`${artifact}: version belongs in Help and the desktop footer, not the header`,()=>{
     assert.match(config.version,/^\d+\.\d+\.\d+$/);
-    assert.match(html,new RegExp('class="'+'version-badge'+'"[^>]*>v'+config.version.replace(/\./g,'\\.')+'<'));
+    const header=html.match(/<header\b[\s\S]*?<\/header>/)?.[0];
+    assert.ok(header);
+    assert.doesNotMatch(header,/version|v\d+\.\d+\.\d+/i);
+    assert.match(html,/<dd id="buildVersion">/);
+    assert.ok(html.includes('<span id="footerVersion">v'+config.version+'</span>'));
   });
 }

@@ -1,6 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const html=fs.readFileSync(path.join(__dirname,'../src/index.template.html'),'utf8');
-const originalBuild="<section class=\"section build-section\">\n      <details><summary data-i18n=\"buildInfo\">ビルド情報</summary><div class=\"build-grid\"><div class=\"build-item\"><span data-i18n=\"appVersion\">アプリ版</span><strong id=\"buildVersion\">—</strong></div><div class=\"build-item\"><span data-i18n=\"builtAt\">ビルド日時</span><strong id=\"builtAt\">—</strong></div><div class=\"build-item\"><span data-i18n=\"parquetEngine\">Parquet解析</span><strong>hyparquet 1.30.0 compact subset</strong></div><div class=\"build-item\"><span data-i18n=\"csvEngine\">CSV / TSV解析</span><strong>Built-in RFC 4180 stream parser</strong></div><div class=\"build-item\"><span data-i18n=\"jsonlEngine\">JSONL / NDJSON解析</span><strong>Built-in streaming JSON parser</strong></div><div class=\"build-item\"><span data-i18n=\"runtimeNetwork\">実行時通信</span><strong data-i18n=\"none\">なし</strong></div></div></details>\n    </section>";
 test('existing build block is unique and the last Help scroll-body item',()=>{
  const main=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1];
  assert.doesNotMatch(main,/id="buildVersion"/);
@@ -8,8 +7,12 @@ test('existing build block is unique and the last Help scroll-body item',()=>{
  const start=help.indexOf('<div class="dialog-body">');let depth=0,end=-1;
  for(const m of help.slice(start).matchAll(/<div\b[^>]*>|<\/div>/g)){depth+=m[0].startsWith('</')?-1:1;if(depth===0){end=start+m.index;break;}}
  assert.ok(end>start);const body=help.slice(start,end);
- assert.ok(body.includes(originalBuild),'Keep the exact existing metadata block and IDs');
- assert.match(body.slice(body.indexOf(originalBuild)+originalBuild.length),/^\s*(?:<!--[^]*?-->\s*)?$/);
+ const about=body.match(/<section class="build-section">([\s\S]+?)<\/section>\s*$/);
+ assert.ok(about,'About is the last Help body section');
+ assert.match(about[1],/<details class="build-details">[\s\S]+data-i18n="buildInfo"/);
+ assert.match(about[1],/<dl class="about-list">[\s\S]+id="buildVersion"[\s\S]+MIT License[\s\S]+id="builtAt"/);
+ assert.match(about[1],/hyparquet 1\.30\.0/);
+ assert.match(about[1],/Copyright \(c\) Hyperparam/);
  for(const id of ["buildVersion", "builtAt"])assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1);
 });
 test('only the informational footer is hidden at the existing phone breakpoint',()=>{

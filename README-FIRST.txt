@@ -1,18 +1,18 @@
-Single HTML App Template
-========================
+Schema Diff
 
-1. Read README.ja.md.
-2. Rewrite APP_SPEC.md for the new application.
-3. Update app.config.json and replace `assets\favicon.svg` with the application icon. The build uses that one file for both the browser favicon and upper-left app icon.
-4. Inspect components/ and reuse generic patterns where they fit: Undo toast for reversible actions, confirmation dialog for irreversible/high-risk actions, compact popover menus, preset/custom numeric settings, async source guards, the mobile bottom bar for persistent smartphone navigation/actions, and webrtc-qr-pairing.html for fully serverless same-LAN browser pairing. For the WebRTC component, also copy the pinned assets from examples/dependencies.webrtc-qr.json. For long 3-5 group smartphone tools, prefer mobile page tabs over one long stacked page.
-5. Give the repository to the coding LLM and tell it to read AGENTS.md first.
-6. If you add or change dependencies, sync dependencies.lock.json with scripts\sync-dependency-lock.ps1; use scripts\update-dependency.ps1 for reviewed upgrades.
-7. If the app exports files, make the output filename user-editable before export.
-8. Run build-standalone.bat on Windows. It runs scripts\check-powershell-syntax.ps1 before the build; fix parser or encoding failures instead of bypassing them.
-9. Review dist\build-size-report.json, then open dist\index.html and dist\index.self-extract.html directly and test both with the network disabled. On smartphones, also verify the help dialog can scroll to its final item.
+Open schema-diff.html in a current browser. Choose the original data file for
+Before and its replacement for After, then select Compare schemas. Files are
+processed on your device. There is no account, upload, or local server to set up.
 
-Do not edit either generated HTML in dist\ manually.
+Choose Parquet, CSV, TSV, JSONL, or NDJSON. The result compares columns and
+types, not row values. Save a Markdown or JSON report before closing the page
+if you need the result again. Reloading does not restore your selected files.
 
-WebRTC readiness
+ローカルで使うには schema-diff.html を開きます。Before に比較元、After に
+比較先のファイルを選び、「スキーマを比較」を押してください。比較するのは
+行ごとの値ではなく、列や型の違いです。結果を残したい場合は、ページを
+閉じる前に Markdown または JSON に保存します。
 
-For custom WebRTC DataChannel layouts, set readyChannelLabel to a reliable control channel and wait for onConnected rather than raw PeerConnection connected.
+English instructions: README.md
+日本語の使い方: README.ja.md
+Build and browser checks: VERIFY_OFFLINE.md

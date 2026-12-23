@@ -1,26 +1,20 @@
 # Schema Diff
 
-バージョン: v1.1.0
-
-ヘッダーの言語切り替えは EN / JA で統一し、切り替え先とヘルプの説明は表示言語に合わせます。バージョンは vMAJOR.MINOR.PATCH 形式です。「完全ローカル処理」/「Fully local processing」のバッジはPC表示に残し、スマホ表示では非表示にします。
-
 [![GitHub Pages](https://github.com/ttomohisa/htmlapps-schema-diff/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/ttomohisa/htmlapps-schema-diff/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Single HTML](https://img.shields.io/badge/distribution-single%20HTML-0ea5e9)](https://ttomohisa.github.io/htmlapps-schema-diff/)
 
-[English README](README.md)
+バージョン: v1.1.1 · [English](README.md)
 
-Parquet / CSV / TSV / JSONL / NDJSONの2ファイルを、選択したファイルを外部サーバーへ送信せずブラウザー内だけで比較する単一HTMLのSchema Diffツールです。
+データファイルの更新前と更新後で、どの列が増えたか、消えたか、型が変わったかを調べます。比べるのは行ごとの値ではなく、列や入れ子の構造です。ファイルは外部に送信しません。
 
 ## 🚀 GitHub Pages
 
 ### [GitHub PagesでSchema Diffを開く](https://ttomohisa.github.io/htmlapps-schema-diff/)
 
-このリポジトリにはGitHub Pagesへの自動公開ワークフローが含まれています。上のリンクは、リポジトリを公開して **GitHub Actions** をPagesのSourceに設定した後に利用できます。
+[![Parquetの比較例。customer_idはINT32からINT64に変更、amountは削除、countryは追加。](assets/screenshot.png)](https://ttomohisa.github.io/htmlapps-schema-diff/)
 
-GitHub Pages版では最初のHTML配信だけが発生し、その後に選択したファイルの読み込み・推定・比較・プレビュー・レポート生成はブラウザー内で処理します。選択したファイルをアプリからサーバーへアップロードしません。
-
-最新の公開画面は [GitHub Pages版](https://ttomohisa.github.io/htmlapps-schema-diff/) で確認できます。`assets/` のスクリーンショットはv1.1.0のUI変更より前に撮影したもので、今回のリリース検証用ではありません。
+[オフライン版をダウンロード](https://github.com/ttomohisa/htmlapps-schema-diff/releases) · [操作動画](assets/schema-diff-ja.mp4) · [スマートフォンでの表示](assets/screenshot-mobile.png)
 
 ## 主な機能
 
@@ -30,26 +24,24 @@ GitHub Pages版では最初のHTML配信だけが発生し、その後に選択�
 - **Nested構造をfield pathで確認** — `customer.email`、`tags[]`、`items[].sku`、MAPのkey/valueなどを読みやすいpathで比較します。
 - **Field IDによるrename認識** — 両側で一意なParquet Field IDだけをrename対応付けに使い、名前の類似だけでは推測しません。
 - **互換性への影響の目安** — 「破壊的変更の可能性 / 要確認 / 互換性ありの可能性 / 情報」と理由を表示し、普遍的なsafe/broken判定は行いません。
-- **先頭10行プレビュー** — Before / Afterそれぞれを必要なときだけ遅延読み込み。プレビューを開かなければ行データを読みません。
+- **先頭10行プレビュー** — 各ファイルの中身を必要なときだけ確認できます。Parquetの比較はメタデータのみを使い、テキスト形式では推定のために行を読みます。
 - **推定設定** — 20,000 / 100,000 / 全件から選択でき、CSV / TSVではヘッダーの自動判定・手動指定も可能です。
 - **検索・フィルター・レポート** — 比較結果の件数を押すと該当フィールドへ絞り込めます。field path検索、Markdownコピー、Markdown / JSON保存もできます。
 - **「要確認」の理由と名前変更候補** — 推定型による要確認の理由を表示します。名前が似た列は候補として示し、ユーザーが確認した組み合わせだけを対応付けます。取り消しもできます。
 - **PC / スマートフォン対応** — プレビュー内スクロール、タップしやすい操作、日本語 / 英語UI、ページ全体の横スクロールを起こさないレイアウトを重視しています。
 - **完全ローカル処理の単一HTML** — 登録・インストール不要。CSPで実行時通信を禁止し、ローカルHTMLとして直接開けます。
 
-`main` に未公開のアプリバージョンをマージし、ビルドと検査が成功すると、対応するタグとGitHub Releaseを自動作成します。Releaseには通常版と自己展開版の単一HTMLを添付し、公開済みバージョンは再作成しません。
-
 ## すぐに使う
 
 ### Webで使う
 
-リポジトリ公開・Pages有効化後は、[GitHub Pages版](https://ttomohisa.github.io/htmlapps-schema-diff/)を開くだけで利用できます。アカウント登録やインストールは不要です。
+[GitHub Pages版](https://ttomohisa.github.io/htmlapps-schema-diff/)を開きます。通信するのはアプリ本体の読み込みだけです。選んだファイルはアップロードされません。
 
 ### ダウンロードして使う
 
 1. [GitHub Releases](https://github.com/ttomohisa/htmlapps-schema-diff/releases) から `schema-diff-vX.Y.Z.html` をダウンロードします。リポジトリ直下の `schema-diff.html` を保存しても使えます。
 2. 保存したHTMLをブラウザーで開きます。
-3. **Before** と **After** にファイルを追加します。
+3. **Before** に元のファイル、**After** に更新後のファイルを選びます。
 4. **スキーマを比較** を押します。
 
 `schema-diff.html` はリポジトリに含まれる単一HTMLです。`dist/index.html` と `dist/index.self-extract.html` は**ビルド後に生成されるファイル**で、クローン直後にはありません。gzip自己展開版は `DecompressionStream` 対応ブラウザー向けです。ローカルWebサーバーは不要です。
@@ -67,13 +59,15 @@ Schema Diffの `dependencies.json` には現在パッケージ依存を登録し
 
 1. 比較元を **Before**、比較先を **After** に追加します。ファイル選択とDrag & Dropに対応します。どちらかのファイルを選ぶと、冒頭の案内は非表示になります。
 2. CSV / TSV / JSONL / NDJSONでは必要に応じて推定行数を変更します。CSV / TSVではヘッダー設定も調整できます。
-3. 必要なら各ファイルの**先頭10行をプレビュー**のリンク風の操作から内容を確認します。別のファイルにする場合は**ファイルを変更**を選びます。プレビューとスキーマ比較は独立しています。
-4. **スキーマを比較** を押します。
+3. 各ファイルの **先頭10行をプレビュー** で中身を確認できます。選び直すときは **ファイルを変更** を押します。何も選ばず閉じた場合は元のファイルのままです。
+4. **スキーマを比較** を押します。スマートフォンでは、両方の読み込みが終わると画面下にボタンが表示されます。
 5. サマリー、field path、元の型 / 正規化型、互換性への影響の目安を確認します。件数を押すと該当項目へ絞り込めます。名前変更の候補は、同じ列と確認できる場合だけ対応付け、必要なら取り消せます。
-6. field path検索や表示フィルターで必要な差分へ絞り込みます。
+6. 件数の下にある **列名・パスで検索** や **表示フィルター** で、見たい列に絞り込みます。
 7. 必要に応じて**結果をコピー**、Markdown保存、JSON保存を行います。保存するときは、提示されるファイル名を確認・編集して「保存」を押します。拡張子は自動で付きます。
 
-使い方は閉じるボタン、Escキー、ダイアログ外側のクリックで閉じられます。
+ブラウザーに記憶するのは表示言語だけです（ローカル保存が使える場合）。再読み込みすると、選択したファイル、推定設定、比較結果、手動で確認した名前変更は消えます。残したい結果は先にレポートに保存してください。Markdown・JSONは閲覧や処理のための出力で、作業状態を復元するものではありません。
+
+形式ごとの制限や注意点は「使い方と注意事項」にまとめています。末尾の「アプリ情報」にはバージョン、MITライセンス、ビルド日時（UTC）があります。×、Esc、またはダイアログの外側を押すと閉じます。
 
 ### 表示フィルター
 
@@ -165,14 +159,7 @@ Declared Parquetでは、普遍的な互換性を断定せず一般的な目安�
 
 ## GitHub Pagesで公開する
 
-このリポジトリには、単一HTMLをビルド・検証して `dist/` をGitHub Pagesへ公開するワークフローが含まれています。
-
-1. `ttomohisa/htmlapps-schema-diff` としてリポジトリを公開します。
-2. **Settings → Pages → Build and deployment → Source** で **GitHub Actions** を選択します。
-3. `main` にpushするか、Actionsから **Deploy standalone app to GitHub Pages** を手動実行します。
-4. 成功後、`https://ttomohisa.github.io/htmlapps-schema-diff/` で利用できます。
-
-公開時には単一HTMLを再生成し、リポジトリ検証を通した後にPagesへアップロードします。
+`main` へのマージ後、GitHub ActionsがHTMLをビルド・検証し、`dist/` を[GitHub Pages](https://ttomohisa.github.io/htmlapps-schema-diff/)へ公開します。バージョンを上げたマージでは、検証が通ると対応するタグとGitHub Releaseが作成され、`schema-diff-vX.Y.Z.html` と `schema-diff-vX.Y.Z.self-extract.html` が添付されます。PR・手動の検証ではReleaseを公開しません。公開が中断した場合は、タグを動かさず、元のマージに対応するActionsの実行を再試行します。
 
 ## 開発とビルド
 
@@ -206,17 +193,18 @@ python .\scripts\generate-test-jsonl.py
 .\build-standalone.bat
 ```
 
-リポジトリの検証スクリプトでは、テンプレート契約、CSP / 実行時通信防止、単一HTML、self-extract整合性、placeholder、build-size reportなどを確認します。
+配布ファイルをブラウザーで確認する手順は[オフライン検証](VERIFY_OFFLINE.md)にあります。
 
 ## プライバシーと通信防止
 
 Schema Diffは**完全ローカル処理**を前提にしています。
 
 - 選択したファイルはBrowser File APIで読み、アプリからアップロードしません。
+- レポートにはプレビューの行データは入りませんが、元のファイル名と列名は入ります。画面上で絞り込んでも、共有用にその項目だけを隠せるわけではありません。
 - 配布HTMLのContent Security Policyには `connect-src 'none'` を含めます。
 - 実行時CDN import、analytics、telemetry、外部font、remote data APIを必要としません。
 - ParquetのSchema比較は通常、ファイル全体ではなく末尾付近のmetadataを読みます。
-- 行データは先頭10行プレビューを明示的に開いた場合だけ読みます。
+- Parquetの行データを読むのは先頭10行プレビューを開いたときだけです。テキスト形式では、列の型を推定するために比較の準備段階で行を読みます。
 - CSV / TSV / JSONL / NDJSONは設定したサンプル数とプレビュー要求に応じてincrementalに読みます。
 
 GitHub Pages版ではアプリを開くための最初のHTML通信は発生します。完全にネットワークを切って使う場合は、ダウンロードしたReleaseのHTMLか `schema-diff.html` を開いてください。ビルド後なら `dist/index.html` も利用できます。
@@ -247,7 +235,7 @@ GitHub Pages版ではアプリを開くための最初のHTML通信は発生し�
 
 ## コントリビューション
 
-リポジトリ公開後、バグ報告や機能提案はGitHub Issuesからお願いします。開発への参加方法は [CONTRIBUTING.md](CONTRIBUTING.md) を確認してください。
+バグ報告や機能提案は[GitHub Issues](https://github.com/ttomohisa/htmlapps-schema-diff/issues)からお願いします。開発への参加方法は [CONTRIBUTING.md](CONTRIBUTING.md) を確認してください。
 
 ## ライセンス
 

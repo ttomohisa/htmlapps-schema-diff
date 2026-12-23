@@ -2,11 +2,11 @@
 
 ## Status
 
-- Current version: `v1.1.0`
-- Release pipeline: validated pushes to `main` publish a versioned GitHub Release; PR builds never publish
-- Supported in v1.1.0: Apache Parquet, CSV, TSV, JSONL, NDJSON
+- Current version: `v1.1.1`
+- Release pipeline: a validated, version-increasing push to `main` publishes a GitHub Release tagged at that commit. PR and manual validation runs do not publish.
+- Supported inputs: Apache Parquet, CSV, TSV, JSONL, NDJSON
 - Processing: fully local in the browser
-- Release artifacts: `dist/index.html` and `dist/index.self-extract.html`
+- Release assets: `schema-diff-vX.Y.Z.html` and `schema-diff-vX.Y.Z.self-extract.html`, built from `dist/index.html` and `dist/index.self-extract.html`.
 
 ## Product goal
 
@@ -14,16 +14,25 @@ Schema Diff compares a Before schema and an After schema without uploading eithe
 
 Parquet uses a schema explicitly declared in file metadata. CSV / TSV and JSONL / NDJSON use inferred schemas derived from observed rows or objects. The UI and compatibility logic must keep declared and inferred sources distinct.
 
+## v1.1.1 — File selection and comparison workspace
+
+- Start with file selection, one short description of the schema comparison, and the supported formats. Identify the original and replacement inputs separately. Keep the desktop local-processing badge in the introductory area; hide the introduction after a file is selected.
+- Provide native file selection on both sides and keep drag-and-drop optional. Preserve desktop and mobile compare actions. Report readiness with the controls; display the results panel only after comparison. Show the comparison and impact counts before the column search, filters and report controls, both visually and in keyboard order. Pointer activation of a metric scrolls to the filtered rows; keyboard activation keeps focus on the selected metric.
+- Use the same title sizing for Japanese and English, with the canonical app icon and no header version. The desktop footer links to the repository and shows version and license; the informational footer is hidden on phones.
+- End the scrollable Help dialog with the app information disclosure, including the version, MIT License and UTC build time from the manifest. Escape, the close control and backdrop all dismiss Help without clearing the comparison. Return focus to the opener.
+- Changing or swapping the inputs must not leave a native file chooser unable to reselect the same file. If input, sampling or header changes overlap, use only the latest valid state. Keep report formats unchanged.
+- Keep data in memory only, except for the existing saved local language preference. Loading a report as a project is not supported.
+
 ## v1.1.0 — Editable report filenames (release audit)
 
-- Save Markdown / Save JSON opens a compact native dialog with a suggested filename, an editable stem, and a fixed visible extension. Cancel/Esc/backdrop closes without creating a file.
+- Save Markdown / Save JSON opens a compact native dialog with a suggested filename, an editable stem, and a fixed visible extension. Cancel or Escape closes the filename dialog without creating a file.
 - Sanitize path separators, reserved control characters and device names; use a safe default when the entered name is empty. Respect the app's full-export behavior and use the user's chosen name for the downloaded file.
 - Preserve the edited stem for subsequent exports while both input files remain the same; reset the suggested name when sources change.
 - Retain keyboard focus and accessible labels, support Japanese and English and narrow mobile viewports, and test actual saved filenames and file contents.
 
 ## v1.1.0 — Interactive results and manual rename confirmation
 
-- Counts of nonzero added, removed, modified, breaking, review, compatible and info fields can be selected to reuse the existing display filters; selecting a count clears the field search and scrolls to matching rows. Zero counts are not interactive. These filters never affect full exports.
+- Counts of nonzero added, removed, modified, breaking, review, compatible and info fields can be selected to reuse the existing display filters; selecting a count clears the field search. Zero counts are not interactive. These filters never affect full exports.
 - The impact overview explains Review differently for inferred data and declared Parquet. Inferred types describe observations, not contractual compatibility; Parquet impact always depends on downstream consumers. Preserve the detailed per-field reasons.
 - Offer up to five conservative rename candidates with similar names and matching normalized types, kind, role, depth, and parent path. Never suggest pairing fields with conflicting explicit Field IDs. Limit the search to the first 200 removed and 200 added fields. Names that match after normalization can be arbitrarily long; fuzzy similarity is limited to 128 characters and two edits to avoid blocking the UI.
 - Do not alter the automatic comparison until the user explicitly confirms a pairing. A manually paired row is marked `confirmed` and receives a separate Review reason, never an automatic Field-ID match. Provide Undo; retain the unchanged automatic comparison in memory.
@@ -31,7 +40,7 @@ Parquet uses a schema explicitly declared in file metadata. CSV / TSV and JSONL 
 - New comparison, changed file, swap, or inferred-data reload clears confirmed pairs. Language and filter changes retain them.
 - Verify desktop and smartphone, Japanese and English, source, readable/alias and self-extract standalone variants, field counts, exports, error states, and CSP network blocking.
 
-Historical milestone sections below are retained for reference; the v1.1.0 contract above takes precedence where behavior has changed, including manually confirmed renames.
+Historical milestone sections below are retained for reference; the current contracts above take precedence where behavior has changed, including manually confirmed renames.
 
 ## v1.0.5 file workflow refinements
 
@@ -499,7 +508,7 @@ Initial schema loading remains metadata-only. Row-group/page data is read only a
 20. `dist/index.html` and `dist/index.self-extract.html` remain valid single-file artifacts.
 21. No DuckDB-Wasm or other WASM runtime is included.
 
-## Shared mobile footer and Help build information
+## Historical shared mobile footer and Help build information
 
 - Hide only the informational page footer at the existing smartphone breakpoint (820px); preserve functional bottom navigation/actions and Help controls.
 - The existing build-information disclosure is the final item inside the scrollable Help body, retaining its metadata IDs, population, and desktop/mobile availability.

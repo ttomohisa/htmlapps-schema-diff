@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const buildSelector = '.build-section details';
+const buildSelector = '.build-section > .build-details';
 
 
 async function prepareApp(page, width, label) {
@@ -40,7 +40,7 @@ async function smoke(page, results, file) {
 async function main() {
   const results = path.resolve(__dirname, '..', 'test-results', 'mobile-help');
   fs.mkdirSync(results, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.SCHEMA_DIFF_CHROMIUM ? {executablePath:process.env.SCHEMA_DIFF_CHROMIUM} : {});
   try {
     for (const file of ['dist/index.html', 'dist/index.self-extract.html', 'schema-diff.html']) {
       for (const language of ['ja', 'en']) {
@@ -70,15 +70,23 @@ async function main() {
             }
             assert.equal(await page.locator('.page-intro h1').count(), 0, label + ': intro has no visible heading');
             assert.equal(await page.locator('.side-label').count(), 0, label + ': no OLD/NEW labels');
-            assert.match(await page.locator('.page-intro [data-i18n="lead"]').innerText(), language === 'ja' ? /2つのファイルのスキーマ/ : /two file schemas/i, label + ': short hero copy');
+            assert.match(await page.locator('.page-intro [data-i18n="lead"]').innerText(), language === 'ja' ? /ファイル.*列の追加・削除.*型/ : /Compare two files.*columns/i, label + ': concise purpose');
             assert.equal(await page.locator('[data-i18n="workspaceBody"]').count(), 0, label + ': removed duplicated file instructions');
-            if (width > 520) assert.equal(await page.locator('.brand-meta').innerText(), language === 'ja'
-              ? 'Parquet / CSV / TSV / JSONL スキーマ比較'
-              : 'Parquet / CSV / TSV / JSONL schema comparison', label + ': header metadata');
+            assert.equal(await page.locator('header #brandName').innerText(),'Schema Diff',label+': single title');
+            assert.doesNotMatch(await page.locator('header').innerText(),/v?\d+\.\d+\.\d+/,label+': no version in header');
+            assert.equal(await page.locator('#resultsPanel').isVisible(),false,label+': no duplicate empty report');
+            for (const id of ['before','after']) {
+              assert.equal(await page.locator('#'+id+'Drop [data-choose]').count(),1,label+': one empty native picker');
+              assert.equal(await page.locator('#'+id+'Drop').getAttribute('role'),'group',label+': no nested buttons');
+            }
             assert.equal(await page.locator('.inference-settings').evaluate(el => getComputedStyle(el).borderTopWidth), '0px', label + ': borderless inference settings');
             assert.match(await page.locator('#beforeContent .drop-icon path').first().getAttribute('d'), /^M12 3v12/, label + ': drop arrow points downward');
             assert.equal(await page.locator('main #buildVersion').count(), 0, label);
             assert.equal(await page.locator('footer').isVisible(), width > 820, label);
+            if(width===320){
+              const b=await page.locator('#afterDrop button').boundingBox();
+              assert.ok(b&&b.height>=44&&(height<400||b.y+b.height<=height),label+': both native pickers above the fold');
+            }
             await prepareApp(page, width, label);
             if (file === 'dist/index.html' && language === 'ja' && width === 393 && height === 252) {
               await page.locator('#mobileCompareButton').click();
@@ -137,16 +145,18 @@ async function main() {
             for (const id of ['buildVersion', 'builtAt']) assert.equal(await page.locator('#' + id).count(), 1, label);
 
             if (await page.locator(buildSelector).getAttribute('open') === null) {
-              const summary = page.locator(buildSelector).locator('summary');
+              const summary = page.locator(buildSelector).locator(':scope > summary');
               await summary.focus();
               await page.keyboard.press('Enter');
               assert.equal(await page.locator(buildSelector).getAttribute('open'), '', label);
-              assert.notEqual(await page.locator('#buildVersion').innerText(), '—', label);
+              assert.equal(await page.locator('#buildVersion').innerText(), require('../app.config.json').version, label);
               assert.notEqual(await page.locator('#builtAt').innerText(), '—', label);
-              assert.match(await page.locator('#builtAt').innerText(), /\d{4}/, label + ': populated build timestamp');
+              const time=page.locator('#builtAt'), iso=await time.getAttribute('datetime');
+              assert.ok(iso && !Number.isNaN(Date.parse(iso)),label+': real build date');
+              assert.equal(await time.innerText(),iso.slice(0,16).replace('T',' ')+' UTC',label+': UTC to the minute');
             }
             await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
-            const finalItem = page.locator('.build-section .build-item:last-child strong');
+            const finalItem = page.locator('.build-section .license-details:last-child > summary');
             const finalBox = await finalItem.boundingBox(), bodyBox = await body.boundingBox();
             console.log('GEOMETRY ' + label + ' ' + JSON.stringify({ finalBox, bodyBox, viewportHeight: height }));
             assert.ok(finalBox && bodyBox && finalBox.y >= 0 && finalBox.y + finalBox.height <= height && finalBox.y >= bodyBox.y - 1 && finalBox.y + finalBox.height <= bodyBox.y + bodyBox.height + 1, label + ': final Help item reachable');
@@ -166,6 +176,7 @@ async function main() {
             assert.equal(await page.evaluate(() => scrollY), beforeScroll, label + ': background locked');
             await page.keyboard.press('Escape');
             assert.equal(await page.locator('#helpDialog').isVisible(), false, label + ': Escape');
+            assert.equal(await page.locator('#helpButton').evaluate(el=>el===document.activeElement),true,label+': restore help trigger focus');
             await page.locator('#helpButton').click();
             await page.locator('#closeHelpButton').click();
             assert.equal(await page.locator('#helpDialog').isVisible(), false, label + ': reopen and Close');
@@ -227,7 +238,8 @@ async function main() {
               if (file === 'dist/index.html' && [1360, 360].includes(width)) {
                 const added=page.locator('[data-summary-filter="added"]');
                 assert.equal(await added.count(),1,label+': added count is a button');
-                await added.click();
+                await added.focus();await page.keyboard.press('Enter');
+                assert.equal(await added.evaluate(el=>el===document.activeElement),true,label+': overview filter keeps keyboard focus');
                 assert.equal(await page.locator('#diffFilter').inputValue(),'added',label+': summary count applies the filter');
                 assert.match(await page.locator('#visibleCount').innerText(),/1\s*\/\s*3/,label+': one added field is displayed');
                 await page.locator('[data-summary-filter="review"]').click();
@@ -270,7 +282,8 @@ async function main() {
                 assert.equal(await candidate.count(),1,label+': rename is proposed but not automatic');
                 assert.equal(await page.locator('.result-overview-item').count(),4,label+': unchanged summary is retained');
                 assert.match(await page.locator('#resultsSub').innerText(),/2フィールドに変更/,label+': automatic diff remains intact');
-                await candidate.click();
+                await candidate.focus();await page.keyboard.press('Enter');
+                assert.equal(await page.locator('[data-rename-undo="customer_id"]').evaluate(el=>el===document.activeElement),true,label+': confirmation moves focus to Undo');
                 assert.equal(await page.locator('#diffFilter').inputValue(),'renamed',label+': confirmed rename is displayed');
                 assert.match(await page.locator('#resultsSub').innerText(),/1フィールドに変更/,label+': confirmed pair is one modified field');
                 assert.equal(await page.locator('[data-rename-undo="customer_id"]').count(),1,label+': explicit undo is provided');

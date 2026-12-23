@@ -24,7 +24,7 @@ function runtime() {
     state: { before: null, after: null }, generation: { before: 0, after: 0 },
     inferenceSettings: { sampleRows: 20000, headerMode: 'yes' },
     lastDiff: null, reportView: { query: '', filter: 'all' },
-    document: { body: { classList: { toggle() {} } } },
+    document: { querySelectorAll: () => [], body: { classList: { toggle() {} } } },
     $: selector => {
       if (!elements.has(selector)) elements.set(selector, {
         disabled: false, addEventListener(type, callback) { this[type] = callback; },
@@ -38,7 +38,7 @@ function runtime() {
   });
   vm.runInContext(section('    const translations=', '    const $=') +
     section('    function detectLanguage()', '    function showToast(') +
-    section('    const ParquetTypes=', '    function dropMarkup()') +
+    section('    const ParquetTypes=', '    function dropMarkup(') +
     section('    function renameBaseName(', '    function escapeHtml(') +
     html.split('\n').find(line => line.includes('function escapeHtml(')) +
     section('    function comparable()', '    let lastDiff=') +
