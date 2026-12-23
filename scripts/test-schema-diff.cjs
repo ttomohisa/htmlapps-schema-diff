@@ -280,6 +280,35 @@ function enableResultControls(c) {
   vm.runInContext(section('    function pill(', '    function markdownEscape(') +
     section("    $('#fieldSearch').addEventListener", '    async function reloadInferred('), c);
 }
+test('English count labels and result heading distinguish one field or row without changing Japanese', async () => {
+  const c = runtime(); enableResultControls(c);
+  const cases = [
+    ['fields', '1 field', '2 fields', '0 fields'],
+    ['rows', '1 row', '2 rows', '0 rows'],
+    ['sampledRows', '1 row sampled', '2 rows sampled', '0 rows sampled'],
+    ['changedCount', '1 field changed', '2 fields changed', '0 fields changed'],
+    ['comparedCount', 'Compared 1 field.', 'Compared 2 fields.', 'Compared 0 fields.'],
+    ['columnMismatch', '1 row with a different field count', '2 rows with different field counts', '0 rows with different field counts'],
+    ['summaryAll', 'Field', 'Fields', 'Fields']
+  ];
+  for (const [key, one, two, zero] of cases) {
+    assert.equal(c.t(key, {count: '1'}), one);
+    assert.equal(c.t(key, {count: '2'}), two);
+    assert.equal(c.t(key, {count: '0'}), zero);
+  }
+  const before = await c.readSchema(csv('amount\n1\n'));
+  const after = await c.readSchema(csv('amount\ntext\n'));
+  c.renderResults(c.diffSchemas(before, after));
+  assert.equal(c.elements.get('#resultsSub').textContent, '1 field changed');
+  assert.equal(c.elements.get('#visibleCount').textContent, 'Showing 1 / 1 field');
+  assert.match(c.elements.get('#resultSummary').innerHTML, /<strong>1<\/strong><span>Field<\/span>/);
+  c.renderResults(c.diffSchemas(before, before));
+  assert.equal(c.elements.get('#resultsSub').textContent, 'Compared 1 field.');
+  assert.equal(c.elements.get('#visibleCount').textContent, '1 field');
+  c.language = 'ja';
+  assert.equal(c.t('changedCount', {count: '1'}), '1フィールドに変更');
+  assert.equal(c.t('changedCount', {count: '2'}), '2フィールドに変更');
+});
 const snapshot = value => JSON.stringify(value, (_, v) => typeof v === 'bigint' ? v.toString() : v);
 async function renameComparison(c) {
   const beforeFile = c.fixture('rename-filter-before.parquet'), afterFile = c.fixture('rename-filter-after.parquet');
