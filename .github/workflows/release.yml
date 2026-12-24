@@ -1,18 +1,15 @@
 name: Publish Schema Diff release
 
-on:
+'on':
   pull_request:
     branches: [main]
   push:
     branches: [main]
+    paths: [app.config.json]
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: schema-diff-release
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -20,21 +17,26 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
+      tag: ${{ steps.preflight.outputs.tag }}
+      readable: ${{ steps.stage.outputs.readable }}
+      self_extract: ${{ steps.stage.outputs.self_extract }}
+      notes: ${{ steps.stage.outputs.notes }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Identify SemVer version
-        id: version
-        shell: pwsh
-        run: |
-          $config = Get-Content -Raw -Encoding UTF8 app.config.json | ConvertFrom-Json
-          $version = [string]$config.version
-          if ($config.slug -ne 'schema-diff' -or $version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
-            throw 'Schema Diff release requires a valid numeric SemVer version.'
-          }
-          "tag=v$version" >> $env:GITHUB_OUTPUT
+      - name: Test guarded release transitions without publishing
+        run: node --test tests/release-contract.test.cjs
+      - name: Verify version increase on this exact push
+        id: preflight
+        if: github.event_name == 'push'
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const tag = await require('./.github/scripts/release.cjs').prepare({github, context});
+            core.setOutput('tag', tag);
+            if (!tag) core.notice('No new version to publish.');
       - name: Validate PowerShell syntax and encoding
         shell: powershell
         run: .\scripts\check-powershell-syntax.ps1
@@ -42,12 +44,17 @@ jobs:
         shell: pwsh
         run: ./scripts/check-repository.ps1
       - name: Prepare verified release files and notes
+        id: stage
         shell: pwsh
         run: |
-          $version = [string](Get-Content -Raw -Encoding UTF8 app.config.json | ConvertFrom-Json).version
+          $config = Get-Content -Raw -Encoding UTF8 app.config.json | ConvertFrom-Json
+          $version = [string]$config.version
+          if ($config.slug -ne 'schema-diff' -or $version -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z') {
+            throw 'Schema Diff release requires a numeric stable SemVer version.'
+          }
           $changelog = Get-Content -Raw -Encoding UTF8 CHANGELOG.md
           $escaped = [regex]::Escape($version)
-          $section = [regex]::Match($changelog, "(?ms)^## v$escaped[^\r\n]*\r?\n(.*?)(?=^## |\z)")
+          $section = [regex]::Match($changelog, "(?ms)^## v${escaped}(?=[\t ]|\r?$)[^\r\n]*\r?\n(.*?)(?=^## |\z)")
           if (-not $section.Success -or -not $section.Groups[1].Value.Trim()) {
             throw "Release notes are missing for v$version."
           }
@@ -55,7 +62,11 @@ jobs:
           Copy-Item dist/index.html "release/schema-diff-v$version.html"
           Copy-Item dist/index.self-extract.html "release/schema-diff-v$version.self-extract.html"
           $section.Groups[1].Value.Trim() | Set-Content -Encoding utf8 release/notes.md
-      - uses: actions/upload-artifact@v7
+          foreach ($file in @{ readable = "release/schema-diff-v$version.html"; self_extract = "release/schema-diff-v$version.self-extract.html"; notes = 'release/notes.md' }.GetEnumerator()) {
+            $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.Value).Hash.ToLowerInvariant()
+            "$($file.Key)=$digest" >> $env:GITHUB_OUTPUT
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: schema-diff-release-files
           path: release/
@@ -64,43 +75,34 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.tag != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.tag != ''
+    # A PR or unrelated version cannot displace a pending publication.
+    concurrency:
+      group: schema-diff-release-${{ needs.build.outputs.tag }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: schema-diff-release-files
           path: release
-      - name: Tag merged commit and publish GitHub Release
-        shell: bash
+      - name: Publish and verify the exact tag and both validated downloads
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.build.outputs.tag }}
-        run: |
-          set -euo pipefail
-          tag="$RELEASE_TAG"
-          version="${tag#v}"
-          assets=("release/schema-diff-v${version}.html" "release/schema-diff-v${version}.self-extract.html")
-          for asset in "${assets[@]}" release/notes.md; do test -s "$asset"; done
-
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "GitHub Release $tag is already published; no new tag or release is needed."
-            exit 0
-          fi
-          if git show-ref --verify --quiet "refs/tags/$tag"; then
-            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$GITHUB_SHA" ]]; then
-              echo "::error::Tag $tag already points to a different commit."
-              exit 1
-            fi
-          else
-            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null
-          fi
-
-          gh release create "$tag" "${assets[@]}" --verify-tag --title "Schema Diff $tag" --notes-file release/notes.md
+          READABLE_SHA: ${{ needs.build.outputs.readable }}
+          SELF_EXTRACT_SHA: ${{ needs.build.outputs.self_extract }}
+          NOTES_SHA: ${{ needs.build.outputs.notes }}
+        with:
+          script: |
+            await require('./.github/scripts/release.cjs').publish({
+              github, context, validatedDigests:[process.env.READABLE_SHA, process.env.SELF_EXTRACT_SHA],
+              notesDigest:process.env.NOTES_SHA
+            });

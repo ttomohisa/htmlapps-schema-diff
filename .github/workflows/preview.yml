@@ -41,7 +41,7 @@ jobs:
         ./scripts/check-repository.ps1
         node --test tests/mobile-build-info.test.cjs
         if ($LASTEXITCODE -ne 0) { throw "Mobile build information regression failed." }
-    - name: Verify mobile Help in Chromium
+    - name: Verify mobile Help and file workflows in Chromium
       shell: pwsh
       run: |
         $testTools = Join-Path $env:RUNNER_TEMP "mobile-help-tests"
@@ -53,6 +53,10 @@ jobs:
         New-Item -ItemType Directory -Force -Path test-results/mobile-help | Out-Null
         node scripts/mobile-help.browser.cjs 2>&1 | Tee-Object -FilePath test-results/mobile-help/results.log
         if ($LASTEXITCODE -ne 0) { throw "Mobile Help browser regression failed." }
+        node scripts/schema-workflows.browser.cjs 2>&1 | Tee-Object -FilePath test-results/mobile-help/schema-workflows.log
+        if ($LASTEXITCODE -ne 0) { throw "Schema Diff file workflow regression failed." }
+        node scripts/baseline-order.browser.cjs 2>&1 | Tee-Object -FilePath test-results/mobile-help/baseline-order.log
+        if ($LASTEXITCODE -ne 0) { throw "Schema baseline/order browser regression failed." }
     - name: Upload mobile Help browser evidence
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

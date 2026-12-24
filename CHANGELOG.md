@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## v1.2.0 - 2026-12-24
+
+- Save or load a comparison baseline containing schema information only, including its original declared/inferred provenance and inference conditions. Omit preview rows, row values, and the original filename.
+- Review the relative order of common headered CSV / TSV columns separately from normal compatibility and change counts, distinguishing reordered columns from position shifts.
+- Remove the redundant Help dismissal sentence while preserving all closing methods.
+
+- Put the original and replacement file choices first, show the supported formats once, and reveal results only after comparing. Show the change and impact counts ahead of search and exports. Keep the phone file picker and bottom compare button.
+- Align the header, desktop footer and bilingual Help with Browser Kitty. The version, MIT license and actual UTC build time are in Help, not the header.
+- Keep replacement and re-inference in sync when files are swapped or changed in quick succession.
+- Refresh the documentation and examples of the running app; clarify when text records are read and what is lost on reload.
+- Publish a version increase only from its validated main commit; leave existing tags and release files untouched.
+
 ## v1.1.0 - 2026-11-24
 
 - Enable one-click filtering from comparison counts and compatibility counts, with keyboard access and automatic scrolling to the matching rows.

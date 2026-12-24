@@ -1,26 +1,20 @@
 # Schema Diff
 
-Version: v1.1.0
-
-The header uses EN / JA language targets with localized accessible names and Help titles; the version follows vMAJOR.MINOR.PATCH. The local-processing badge appears on PC and is hidden in mobile layouts.
-
 [![GitHub Pages](https://github.com/ttomohisa/htmlapps-schema-diff/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/ttomohisa/htmlapps-schema-diff/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Single HTML](https://img.shields.io/badge/distribution-single%20HTML-0ea5e9)](https://ttomohisa.github.io/htmlapps-schema-diff/)
 
-[日本語版 README](README.ja.md)
+Version: v1.2.0 · [日本語](README.ja.md)
 
-A fully local, single-HTML app for comparing the schemas of two Parquet, CSV, TSV, JSONL, or NDJSON files without uploading the selected files to a server.
+Compare the columns, types, and nested fields in two data files. Use the original file as **Before** and its replacement as **After**. The app compares their structure, not the values in individual rows. Files stay on your device.
 
 ## 🚀 GitHub Pages
 
 ### [Open Schema Diff on GitHub Pages](https://ttomohisa.github.io/htmlapps-schema-diff/)
 
-The repository includes a GitHub Pages deployment workflow. The link above becomes available after the repository is published and Pages is enabled with **GitHub Actions** as the source.
+[![Example Parquet comparison: customer_id widened from INT32 to INT64, amount was removed and country was added](assets/screenshot-en.png)](https://ttomohisa.github.io/htmlapps-schema-diff/)
 
-GitHub Pages delivers the initial HTML. After it loads, selected files are read and compared locally in the browser; the app does not upload those files.
-
-The [live app](https://ttomohisa.github.io/htmlapps-schema-diff/) reflects the currently deployed version. The archived screenshots in `assets/` predate the v1.1.0 interface changes and are not release-validation evidence.
+[Download for offline use](https://github.com/ttomohisa/htmlapps-schema-diff/releases) · [Short walkthrough](assets/schema-diff-en.mp4) · [Mobile view](assets/screenshot-mobile-en.png)
 
 ## Features
 
@@ -30,26 +24,26 @@ The [live app](https://ttomohisa.github.io/htmlapps-schema-diff/) reflects the c
 - **Nested Parquet and JSON paths** — Work with readable paths such as `customer.email`, `tags[]`, `items[].sku`, and map key/value paths.
 - **Field-ID rename recognition** — A unique Field ID on both Parquet sides can match a renamed field without fuzzy-name guessing.
 - **Compatibility guidance** — Changes are labeled Potentially breaking, Review, Likely compatible, or Info with an explanation rather than a universal safe/broken claim.
-- **First 10 rows preview** — Open a lazy, independent preview for Before or After. Row data is not read until the preview is requested.
+- **First 10 rows preview** — Open either file’s preview when you need it. Parquet comparison uses metadata only; text files are sampled during schema inference.
 - **Inference controls** — Use 20,000, 100,000, or all rows/objects; CSV / TSV also support header auto-detection or manual override.
+- **Reusable comparison baseline** — Save the schema of either input without retaining its data rows or original filename, then load it for a future comparison.
+- **Column order review** — For headered CSV / TSV, inspect common columns whose relative order changed separately from name/type compatibility.
 - **Search, filter, and export** — Click a nonzero result count to filter matching fields, search field paths, copy Markdown, or save Markdown / JSON reports.
 - **Why review? / suggested renames** — Read review guidance and optionally confirm or undo similarly named column pairs. Suggestions are never automatic renames.
 - **Desktop and mobile UI** — Responsive layouts, contained preview scrolling, touch-friendly actions, Japanese / English UI, and no intended page-level horizontal scrolling.
 - **Fully local single-HTML operation** — No account or installation is required, runtime network connections are blocked by CSP, and the app can be opened directly as a local HTML file.
 
-When a validated merge to `main` introduces an unreleased app version, the release workflow creates the corresponding SemVer tag and GitHub Release with both standalone HTML variants. Existing releases are not recreated.
-
 ## Quick start
 
 ### Use the GitHub Pages build
 
-After the repository has been published and Pages enabled, open the [GitHub Pages app](https://ttomohisa.github.io/htmlapps-schema-diff/). No account or installation is required.
+Open the [GitHub Pages app](https://ttomohisa.github.io/htmlapps-schema-diff/). Only the app itself is downloaded. The files you select are not uploaded.
 
 ### Use the downloaded single HTML
 
 1. Download `schema-diff-vX.Y.Z.html` from the [GitHub Releases](https://github.com/ttomohisa/htmlapps-schema-diff/releases) page, or save the repository's tracked `schema-diff.html`.
 2. Open the saved HTML in a current browser.
-3. Add a **Before** file and an **After** file.
+3. Choose the original file for **Before** and its replacement for **After**.
 4. Select **Compare schemas**.
 
 `schema-diff.html` is the tracked standalone file. The `dist/index.html` and `dist/index.self-extract.html` files are created **by the build** and are not present in a fresh source checkout. The gzip self-extracting variant requires browser support for `DecompressionStream`. No local web server is needed.
@@ -67,13 +61,27 @@ Schema Diff currently has no package entries in `dependencies.json`; the Parquet
 
 1. Add the original file to **Before** and the new file to **After**. File picker and drag & drop are supported. The introductory hint disappears once either file is selected.
 2. For CSV / TSV / JSONL / NDJSON, adjust the inference row limit if needed. CSV / TSV also provide header controls.
-3. Optionally select the **Preview first 10 rows** text link on either file to verify the data being compared, or use **Replace file** to select another input. The preview is independent from schema comparison.
-4. Select **Compare schemas**.
+3. Use **Preview first 10 rows** to check the input, or **Replace file** to choose a different one. Closing the file picker without selecting a file leaves the existing input unchanged.
+4. Select **Compare schemas**. On phones, look for the button at the bottom once both files are ready.
 5. Review summary counts and impact guidance; select a nonzero number to filter the fields. If names are suggested as renames, confirm only the pairs you know refer to the same field, and undo if necessary.
-6. Use field-path search or the display filter to investigate the result.
+6. Below the summary, use the column name or path search and the display filter to narrow the list.
 7. Use **Copy result**, **Save Markdown**, or **Save JSON** when you need to keep or process the full comparison. When saving, check or edit the suggested filename and choose **Save**. The appropriate `.md` or `.json` extension is added automatically.
 
-Close Help with the Close button, Esc, or a click outside the dialog.
+Only the interface language is remembered when local storage is available. Reloading clears the selected files, inference settings, comparison and any confirmed rename pairs. Save a report first if you need a record. Markdown and JSON comparison reports are exports, not projects you can restore. A separately saved baseline can be loaded as an input; it does not restore a whole comparison.
+
+Open **How to use and notes** for format limits and privacy notes. The final **About this app** section lists the version, MIT license, and build time in UTC.
+
+### Save a baseline for another comparison
+
+After reading a file, choose **Save baseline** on its file card. Save the proposed `.schema.json` file instead of keeping the original dataset. When the next delivery arrives, select or drop the baseline into Before (or After) with the same file picker, choose the new data file for the other side and compare normally. Baselines can be swapped, replaced or compared to another baseline.
+
+A baseline contains schema names and paths, types, available constraints/Field IDs, observed inference information and the conditions used to infer the schema. It does not contain row values, preview rows or the original file name. **Field names and schema information can still be confidential.** Automatic CSV / TSV header detection can mistake the first data record for column names. Check the detected header, and select No header if appropriate, before sharing or saving a baseline. Treat the saved file accordingly. Parquet retains its declared schema; inferred text schemas stay inferred. A loaded baseline has no row preview, and changing inference settings does not recompute it because the original data is absent. Baseline files are limited to 8 MiB, 10,000 fields and 8,192 UTF-16 units per field name or path. Invalid or unsupported baselines produce an error; an invalid replacement does not erase the previous input.
+
+### Review column order
+
+For CSV / TSV with headers on both sides, expand **Column order changed** or **Positions shifted after columns were added or removed** (or **Shared columns changed position**) after comparing, if shown. If both files have columns named `net_yen` and `tax_yen` with the same types but their positions are reversed, a name-based consumer may be unaffected while an importer using column numbers could read the wrong values. A column added or removed can shift positions without actually reversing the relative order of existing columns. These are distinguished from a relative reordering; do not treat an inserted first column as a swap of every remaining field.
+
+This is a separate review signal; it does not change the added/removed/modified counts, compatibility judgments or manual rename rules. It does not apply to headerless input, duplicate or blank headers, or data rows that extend beyond the named header, JSON object key ordering or Parquet-to-text comparisons. The display shows up to the first 100 affected columns; Copy, Markdown and JSON include the full order detail independently of the filter. Check the order detail as well as the normal schema comparison before changing a positional importer. [Example baseline and column-order review](assets/screenshot-baseline-order-en.png).
 
 ### Display filters
 
@@ -165,14 +173,7 @@ Actual compatibility still depends on the downstream reader, writer, table forma
 
 ## Publish with GitHub Pages
 
-The repository includes a workflow that builds the standalone artifacts, verifies them, and deploys `dist/` to GitHub Pages.
-
-1. Publish the repository as `ttomohisa/htmlapps-schema-diff`.
-2. Open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
-3. Push to `main`, or manually run **Deploy standalone app to GitHub Pages** from the Actions tab.
-4. After a successful deployment, the app is available at `https://ttomohisa.github.io/htmlapps-schema-diff/`.
-
-Each deployment build regenerates the standalone HTML and runs repository verification before upload.
+GitHub Actions builds, verifies and publishes `dist/` to [GitHub Pages](https://ttomohisa.github.io/htmlapps-schema-diff/) after a merge to `main`. On a version-increasing merge, the release workflow publishes the matching tag and the two verified files, `schema-diff-vX.Y.Z.html` and `schema-diff-vX.Y.Z.self-extract.html`. Pull requests and manual validation runs do not publish. If publication was interrupted, rerun the original main workflow rather than moving the tag.
 
 ## Development and build layout
 
@@ -208,17 +209,18 @@ Build the release artifacts with:
 
 Use Node.js 22 or newer for the dependency-free runtime regressions. After changing source, build and refresh the tracked download alias with `Copy-Item dist/index.html schema-diff.html`, then run `scripts/check-repository.ps1`. The check rejects a stale alias (ignoring only its build timestamp) and tests the source, readable HTML, alias, and restored self-extract payload.
 
-The repository verification scripts check the template contract, CSP/runtime-network protection, generated standalone HTML, self-extract integrity, placeholders, and build-size reports.
+For a browser check of the downloaded files, follow [Offline verification](VERIFY_OFFLINE.md).
 
 ## Privacy and runtime network protection
 
 Schema Diff is designed for **fully local processing**.
 
 - Selected files are read with browser file APIs and are not uploaded by the app.
+- Reports include source filenames and field paths but not preview rows. A screen filter does not redact a report you share.
 - The release HTML uses a Content Security Policy with `connect-src 'none'`.
 - Runtime CDN imports, analytics, telemetry, external fonts, and remote data APIs are not required.
 - Parquet schema comparison normally reads metadata near the end of the file instead of reading the entire file.
-- Row data is read only when a first-10-row preview is explicitly opened.
+- Parquet row data is read only when you open its first-10-row preview. Comparing text files reads sample records to infer their schema.
 - CSV / TSV / JSONL / NDJSON are read incrementally according to the configured sample and preview request.
 
 The GitHub Pages version still needs the initial HTML request to load the app. For use with the network completely disconnected, open the downloaded release HTML or the tracked `schema-diff.html` locally. If you built from source, `dist/index.html` is also available.
@@ -232,7 +234,7 @@ Literal names containing path notation use quoted field paths to stay distinct f
 - Values that exist only outside the selected inference sample are not reflected in the inferred schema.
 - Similar field names only generate candidates, not automatic renames. Explicit user confirmation is required to pair names manually; automatic Parquet matching still requires a unique Field ID.
 - Duplicate Field IDs are not used for automatic rename matching.
-- Order-only schema changes are not classified separately.
+- Column order is reviewed separately only for unambiguous headered CSV / TSV on both sides; it does not change schema compatibility classification.
 - CSV / TSV / JSONL / NDJSON primarily target UTF-8 input.
 - Some Parquet compression codecs may be unsupported by the optional row preview even though schema comparison still works.
 - Damaged, encrypted, or otherwise unsupported files may not be readable.
@@ -249,7 +251,7 @@ No hyparquet package or CDN resource is loaded at runtime. See [THIRD_PARTY_NOTI
 
 ## Contributing
 
-Bug reports and feature proposals are welcome through GitHub Issues after the repository is published. See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance.
+Report bugs or propose features in [GitHub Issues](https://github.com/ttomohisa/htmlapps-schema-diff/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidance.
 
 ## License
 

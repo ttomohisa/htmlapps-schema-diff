@@ -1,41 +1,18 @@
-# Offline Verification
+# Verify the offline downloads
 
-1. Run `build-standalone.bat`.
-2. Open `dist/index.html` and `dist/index.self-extract.html` directly.
-3. Open browser developer tools and clear the Network panel.
-4. Enable offline mode or disconnect the device.
-5. Reload the local HTML.
-6. Exercise every core input, editing, preview, worker, and export flow.
-7. Confirm there is no failed external resource request and no console error.
-8. Save a report, edit its suggested filename in the save dialog, and verify the downloaded filename, extension and file contents. Repeat with an empty or unsafe filename to confirm sanitization and fallback.
-9. If the app can replace its primary input while processing, change the input mid-process and confirm no stale result from the old input appears.
-10. Confirm output files still open correctly.
+Use a clean browser profile and the synthetic files in [test-data](test-data). Do not use private datasets for screenshots or diagnostics.
 
-For GitHub Pages, one initial request downloads the HTML. Clear the Network panel after the page has loaded, then test the complete app flow.
+1. Run `build-standalone.bat` (Windows) or `pwsh -File ./scripts/check-repository.ps1` (PowerShell 7 and Node.js 22+). The build produces `dist/index.html` and `dist/index.self-extract.html`. `schema-diff.html` is the tracked readable download; it must match the build apart from its creation timestamp.
+2. Open each HTML file directly from disk, without a web server. Set the browser offline, clear the network log, then reload. The compressed version uses native `DecompressionStream`; its loader must disappear without CSP or decompression errors. Compare the same flows in the readable and compressed files.
+3. Try English and Japanese at desktop width and on narrow screens (including 320px and 393 × 252 landscape). Read the initial purpose and file direction, and reach both file pickers by keyboard. No horizontal page scrolling should be necessary. The local-processing badge is visible on desktop before a file is selected; the informational footer is desktop-only. The header has no version number.
+4. Select `before.parquet` and `after.parquet`, compare, and check that `amount` was removed, `country` was added and a numeric type changed. Open and close a preview. Its wide columns should scroll inside the preview, not the page. Parquet comparison reads metadata; previewing can read complete compressed column chunks.
+5. Try the CSV, TSV and JSONL / NDJSON pairs. Change the sample limit or header mode for applicable files and check the comparison after the re-read. Try `broken.jsonl` or `nonobject.jsonl`, then replace it with a valid input. Cancel a replacement file selection; the previous file and comparison must remain. Rapid replacements must never display a stale result. Swap twice and reselect a previously used file.
+6. Filter the result by selecting a nonzero count, then use field-path search. Copy the Markdown or save either report: filters must not remove fields from exports. If a rename is suggested, confirm it, save a report and check its manual label, then undo the pairing. Test a custom filename, automatic extension, cancellation and a blank filename.
+7. On a phone-sized viewport, select both inputs without dragging. Once ready, the bottom compare action should be reachable; it disappears while a row preview is open and after comparison. Check long file names and preview columns. Repeat without a mouse.
+8. Open Help after applying a search and filter. Scroll its own body to the final **About this app** disclosure; open it and check the version, MIT license and actual UTC build time, including at 320px. Resizing or scrolling at the bottom must not move the page behind it. Try ×, Esc and the backdrop; focus returns to Help, and inputs, filters, settings and reports survive all three.
+9. Switch languages, then reload: the saved language returns when local storage is available, but files, settings, results and confirmed pairs do not. Check the downloaded report separately; it is not a project restore file. The HTML must remain usable if browser storage is unavailable.
+10. Save a baseline from each format after reading it. Inspect the resulting `.schema.json` file: no original filename, row values or preview rows should appear. Reload the app, then load a baseline on either side and compare against the corresponding original file and a new file. Check that types, field IDs, nested paths, declared/inferred status and captured inference conditions are preserved. Confirm preview is unavailable for a baseline. Test malformed, unsupported, oversized and comparison-report JSON in the picker; cancel selection or save; rapidly replace an input.
+11. Compare headered CSV/TSV with identical names and types in reordered positions (e.g. `invoice_id,net_yen,tax_yen` → `invoice_id,tax_yen,net_yen`), then add a first column without reordering the common columns. Check the separate order review; normal schema counts must not change because of order alone. Verify reverse direction after swap, no positional review for headerless inputs or JSON object reorder, and all exports unaffected by the display filter.
+12. Check for unexpected console errors or HTTP(S) requests from either artifact during these operations. For GitHub Pages, the initial page load requires the network; disconnect after it loads to exercise the same comparison.
 
-
-## Self-extracting variant
-
-Open `dist/index.html` first and confirm that the browser favicon and upper-left application brand icon use the same artwork from `assets/favicon.svg`. Then open `dist/index.self-extract.html` directly, confirm that the loading screen text is readable, the same favicon as `dist/index.html` is visible, and the loading screen disappears. Repeat the same offline checks and verify that the browser console contains no decompression or CSP errors. `scripts/verify-self-extract.ps1` also enforces an ASCII-only loader and byte-for-byte restoration of the readable HTML.
-## Optional WebRTC QR pairing component
-
-The starter does not enable WebRTC by default. If the application copies `components/webrtc-qr-pairing.html`, verify the connection behavior separately in addition to the normal no-CDN/API checks:
-
-1. Confirm `RTCPeerConnection` is created with `iceServers: []`.
-2. Confirm no signaling server, STUN, TURN, WebSocket, fetch/XHR API, or runtime CDN was added.
-3. Complete a host → joining device → host QR exchange on the same reachable LAN.
-4. Confirm Offer/Answer QR data is not shown until ICE gathering reaches `complete`.
-5. Deny camera permission and confirm the manual copy/paste signaling fallback remains usable.
-6. Test connect → disconnect → reconnect repeatedly so stale PeerConnection/DataChannel events do not corrupt the next attempt.
-7. Test a pre-connect joining-side ICE failure and confirm the Answer QR is regenerated with a fresh PeerConnection/session.
-8. Force a network failure (for example, a guest network or client-isolation environment) and confirm diagnostics explain candidate/route state without exposing IP addresses.
-
-`connect-src 'none'` remains expected. The direct WebRTC DataChannel is intentional peer-to-peer application traffic, not a hidden runtime dependency.
-
-## Help modal regression (v1.0.4)
-
-- Check Japanese and English at desktop and narrow/short viewport sizes, including 393 x 252 CSS pixels.
-- Open Help, scroll its body to the final offline note, and wheel outside the dialog and at the body tail. The background must stay at its original scroll position.
-- Verify the title/Close button remain visible after resizing while open. Dismiss with Close, Escape, and the backdrop; focus should return to Help and normal page scrolling should resume. Repeat opening and dismissal.
-- Repeat with synthetic Before/After files loaded and a filtered comparison. Opening or closing Help must preserve sources, settings, search/filter, and full Markdown/JSON reports.
-- `node scripts/test-modal-scroll-lock.cjs` checks source CSS/markup and actual Help event handlers with a DOM adapter. It accepts readable, alias, and self-extract HTML paths as arguments; `scripts/check-repository.ps1` runs every canonical variant. Native wheel/focus/viewport behavior still requires the browser checks above.
+`scripts/check-repository.ps1` covers the source, readable HTML, tracked download and restored self-extract payload. The browser scenarios exercise native file handling, keyboard focus and narrow viewports that source checks alone cannot validate.

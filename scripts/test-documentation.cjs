@@ -13,11 +13,12 @@ assert.ok(spec.includes('Current version: '+String.fromCharCode(96)+'v'+v+String
 assert.ok(changes.includes('## v'+v+' - '),'Changelog version');
 assert.ok(!spec.includes('Release status: formal release'),'Do not claim unpublished candidate is released');
 assert.ok(release.includes('push:')&&release.includes('branches: [main]'),'Release trigger');
-assert.ok(release.includes("github.event_name != 'pull_request'"),'No publishing on pull requests');
+assert.ok(release.includes("github.event_name == 'push'")&&release.includes("github.ref == 'refs/heads/main'"),'Only a main push can publish');
 for(const [name,doc] of [['EN',en],['JA',ja]]){
   assert.ok(doc.includes('schema-diff.html'),'Tracked offline HTML documented: '+name);
   assert.ok(doc.includes('dist/index.html')&&/(build|generated|生成)/i.test(doc),'Build-only dist documented: '+name);
-  assert.ok(!doc.includes('[![Schema Diff screenshot]')&&!doc.includes('[![Schema Diffの画面]'),'Do not present old screenshot as current: '+name);
+  assert.ok(doc.includes(name==='EN'?'assets/screenshot-en.png':'assets/screenshot.png'),'Representative local screenshot: '+name);
+  assert.ok(doc.includes(name==='EN'?'assets/screenshot-mobile-en.png':'assets/screenshot-mobile.png'),'Phone screenshot: '+name);
   for(const match of doc.matchAll(/\]\(([^)]+)\)/g)){
     const destination=match[1].trim().split('#')[0];
     if(!destination||/^(https?:|mailto:|data:)/i.test(destination))continue;
