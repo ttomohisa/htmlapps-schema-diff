@@ -105,7 +105,10 @@ async function main() {
             }
             for (const side of ['before','after']) {
               const actions = page.locator('#' + side + 'Content .file-action-link');
-              assert.equal(await actions.count(),2,label+': '+side+' has two text-link actions');
+              assert.equal(await actions.count(),3,label+': '+side+' has preview, save baseline and replacement actions');
+              for (const selector of ['[data-preview-toggle]', '[data-save-baseline]', '[data-choose]']) {
+                assert.equal(await page.locator('#'+side+'Content .file-action-link'+selector).count(),1,label+': '+side+' '+selector);
+              }
               const styles = await actions.evaluateAll(nodes => nodes.map(node => {
                 const css = getComputedStyle(node);
                 return { tag:node.tagName, border:css.borderTopWidth,
