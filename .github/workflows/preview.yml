@@ -55,6 +55,8 @@ jobs:
         if ($LASTEXITCODE -ne 0) { throw "Mobile Help browser regression failed." }
         node scripts/schema-workflows.browser.cjs 2>&1 | Tee-Object -FilePath test-results/mobile-help/schema-workflows.log
         if ($LASTEXITCODE -ne 0) { throw "Schema Diff file workflow regression failed." }
+        node scripts/baseline-order.browser.cjs 2>&1 | Tee-Object -FilePath test-results/mobile-help/baseline-order.log
+        if ($LASTEXITCODE -ne 0) { throw "Schema baseline/order browser regression failed." }
     - name: Upload mobile Help browser evidence
       if: always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

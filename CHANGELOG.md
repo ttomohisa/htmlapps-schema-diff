@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-## v1.1.1 - 2026-12-24
+## v1.2.0 - 2026-12-24
+
+- Save or load a comparison baseline containing schema information only, including its original declared/inferred provenance and inference conditions. Omit preview rows, row values, and the original filename.
+- Review the relative order of common headered CSV / TSV columns separately from normal compatibility and change counts, distinguishing reordered columns from position shifts.
+- Remove the redundant Help dismissal sentence while preserving all closing methods.
 
 - Put the original and replacement file choices first, show the supported formats once, and reveal results only after comparing. Show the change and impact counts ahead of search and exports. Keep the phone file picker and bottom compare button.
 - Align the header, desktop footer and bilingual Help with Browser Kitty. The version, MIT license and actual UTC build time are in Help, not the header.

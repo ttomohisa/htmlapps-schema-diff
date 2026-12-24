@@ -2,9 +2,9 @@
 
 ## Status
 
-- Current version: `v1.1.1`
+- Current version: `v1.2.0`
 - Release pipeline: a validated, version-increasing push to `main` publishes a GitHub Release tagged at that commit. PR and manual validation runs do not publish.
-- Supported inputs: Apache Parquet, CSV, TSV, JSONL, NDJSON
+- Supported inputs: Apache Parquet, CSV, TSV, JSONL, NDJSON and saved Schema Diff baselines
 - Processing: fully local in the browser
 - Release assets: `schema-diff-vX.Y.Z.html` and `schema-diff-vX.Y.Z.self-extract.html`, built from `dist/index.html` and `dist/index.self-extract.html`.
 
@@ -14,13 +14,21 @@ Schema Diff compares a Before schema and an After schema without uploading eithe
 
 Parquet uses a schema explicitly declared in file metadata. CSV / TSV and JSONL / NDJSON use inferred schemas derived from observed rows or objects. The UI and compatibility logic must keep declared and inferred sources distinct.
 
-## v1.1.1 — File selection and comparison workspace
+## v1.2.0 — Reusable baselines and positional review
+
+- Save the successfully loaded schema of either side as a distinct versioned Schema Diff baseline JSON (`.schema.json`), never as a restorable comparison report. The filename dialog remains editable, with a generic suggestion that does not disclose the original filename.
+- Preserve field path and order, field definitions/types and available constraints/Field IDs, format, declared/inferred provenance and actual inference settings. Never serialize source file names, row values, previews, or original file bytes. Name/path information itself may be sensitive. Imported content is untrusted, validated locally before use, bounded, and must not be executed or allowed to redefine the app. Invalid, oversized or unsupported baselines must fail safely; avoid stale async completion during replacement. Limits: 8 MiB, 10,000 fields, and 8,192 UTF-16 units per name/path. Automatic header detection can treat the first record as field names; explain this before sharing. The artifact has discriminator `kind: "browser-kitty/schema-diff-baseline"` and `version: 1`, `format`, `source`, `inference`, `fields`; validate declared vs inferred format-specific fields and reject incompatible content.
+- Load a baseline on either side, compare baseline-to-file or baseline-to-baseline, replace or swap normally. Mark imported baselines clearly, hide unavailable preview controls, and leave their original inference settings intact when the source-data inference settings change.
+- For two headered CSV/TSV schemas with unambiguous, distinct headers, separately review relative order of common field names and positional shifts caused by additions/removals. Do not infer a reordering from a mere inserted/removed column, apply the signal to headerless inputs, JSON object key order or across unsupported format groups. Preserve existing name/type compatibility guidance, counts and manual rename behavior. Keep the order review independent of the result display filter; preview up to 100 affected column entries, export all. JSON report v1 retains its existing keys and adds optional `columnOrder: {kind, columns:[{name,before,after,kind}]}` where kind is `reordered` or `shifted` and positions are 1-based. Imported sources may have `savedBaseline: true`; filenames in reports identify the chosen baseline, not its original dataset.
+- Remove the redundant bilingual Help sentence describing dismissal; preserve native Esc, close and outside click and focus restoration. Verify both standalone builds, 320px and PC, both languages, valid and malformed baseline I/O, cancel and rapid replacement, row-data omission, format/order behavior, and full Markdown/JSON reports.
+
+## v1.2.0 — File selection and comparison workspace
 
 - Start with file selection, one short description of the schema comparison, and the supported formats. Identify the original and replacement inputs separately. Keep the desktop local-processing badge in the introductory area; hide the introduction after a file is selected.
 - Provide native file selection on both sides and keep drag-and-drop optional. Preserve desktop and mobile compare actions. Report readiness with the controls; display the results panel only after comparison. Show the comparison and impact counts before the column search, filters and report controls, both visually and in keyboard order. Pointer activation of a metric scrolls to the filtered rows; keyboard activation keeps focus on the selected metric.
 - Use the same title sizing for Japanese and English, with the canonical app icon and no header version. The desktop footer links to the repository and shows version and license; the informational footer is hidden on phones.
 - End the scrollable Help dialog with the app information disclosure, including the version, MIT License and UTC build time from the manifest. Escape, the close control and backdrop all dismiss Help without clearing the comparison. Return focus to the opener.
-- Changing or swapping the inputs must not leave a native file chooser unable to reselect the same file. If input, sampling or header changes overlap, use only the latest valid state. Keep report formats unchanged.
+- Changing or swapping the inputs must not leave a native file chooser unable to reselect the same file. If input, sampling or header changes overlap, use only the latest valid state. Preserve the existing report contract; column-order information and baseline provenance are separate additions, without changing existing totals.
 - Keep data in memory only, except for the existing saved local language preference. Loading a report as a project is not supported.
 
 ## v1.1.0 — Editable report filenames (release audit)
@@ -231,6 +239,7 @@ JSON export uses `schemaVersion = 1` and contains:
 - app name / version and generation time
 - Before / After file name, size, format, schema source, row/sample information, and bytes read
 - cross-format flag
+- optional `columnOrder` detail for supported headered CSV / TSV pairs, and optional `savedBaseline` flag in a source (v1.2.0)
 - full summary
 - every compared row, including unchanged rows
 - stable change codes and match mode

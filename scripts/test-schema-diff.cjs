@@ -41,7 +41,7 @@ function runtime() {
     section('    const ParquetTypes=', '    function dropMarkup(') +
     section('    function renameBaseName(', '    function escapeHtml(') +
     html.split('\n').find(line => line.includes('function escapeHtml(')) +
-    section('    function comparable()', '    let lastDiff=') +
+    section('    async function loadBaseline(', '    let lastDiff=') +
     section('    function fieldPathText(', '    function fieldPathCell(') +
     section('    function impactKey(', '    function impactBadge(') +
     section('    function rowMatchesView(', '    function renderVisibleRows(') +
@@ -635,4 +635,130 @@ test('download names remove unsafe characters, extensions and reserved Windows d
     ['..',''],['a:b*?c','a-b--c'],['複雑な名前.md','複雑な名前']
   ]) assert.equal(c.cleanExportBase(value),expected);
   assert.equal(c.cleanExportBase('x'.repeat(250)).length,120);
+});
+
+// This is a user-portable schema, not a report or a copy of the original file.
+for(const name of ['before.csv','after.tsv','before.jsonl','cross-nested.jsonl','blank-lines.jsonl','before.parquet',
+  'nested-after.parquet','compat-before.parquet','cross-temporal.parquet','integer-logical.parquet','integer-converted.parquet',
+  'duplicate-id-before.parquet','decimal-dictionary.parquet']){
+  test('baseline parity, bounds and provenance: '+name,async()=>{
+    const c=runtime(),original=await c.readSchema(c.fixture(name)),text=c.encodeBaseline(original),doc=JSON.parse(text);
+    assert.equal(doc.kind,'browser-kitty/schema-diff-baseline');assert.equal(doc.version,1);
+    assert.ok(!text.includes(name));for(const key of ['file','preview','row_groups','created_by','fileName','key_value_metadata'])assert.ok(!text.includes('"'+key+'"'));
+    const restored=await c.readSchema(csv(text,'snapshot.schema.json'));
+    assert.equal(restored.isBaseline,true);assert.equal(restored.format,original.format);assert.equal(restored.source,original.source);
+    assert.equal(c.diffSchemas(restored,original).summary.changed,0);assert.equal(c.diffSchemas(original,restored).summary.changed,0);
+    assert.deepEqual(plain(restored.fields.map(f=>c.primitiveField(f))),plain(original.fields.map(f=>c.primitiveField(f))));
+    assert.equal(c.encodeBaseline(restored),text);
+    if(name.startsWith('before.')||name==='compat-before.parquet'||name==='nested-after.parquet'){
+      const target=await c.readSchema(c.fixture(name.includes('before')?name.replace('before','after'):name.replace('after','before')));
+      const compare=a=>plain(c.diffSchemas(a,target).rows.map(r=>[r.path,r.changes,r.match,r.impact]));
+      assert.deepEqual(compare(original),compare(restored));
+    }
+  });
+}
+test('baseline exports only schema, not sample values, file names, preview caches, or arbitrary Parquet footer metadata',async()=>{
+  const c=runtime(),marker='private-secret-438',f=csv('id,place\n1,'+marker+'\n','sensitive-name.csv'),s=await c.readSchema(f);
+  Object.assign(s,{preview:{rows:[{id:marker}]}});
+  s.metadata.key_value_metadata=[{key:'comment',value:marker}];
+  const data=c.encodeBaseline(s);
+  assert.doesNotMatch(data,/private-secret-438|sensitive-name|key_value_metadata|preview|fileName/);
+  const d=JSON.parse(data);
+  assert.deepEqual(d.inference,{sampleLimit:20000,sampledRows:1,complete:true,headerMode:'yes',hasHeader:true,delimiter:',',distinctHeaders:true});
+  const ingested=await c.readBaseline(csv(data,'last-month.schema.json'));assert.equal(ingested.source,'inferred');
+  assert.equal(ingested.fields[0].repetition,'INFERRED');assert.deepEqual(c.primitiveField(ingested.fields[0]).fieldId,null);
+  const pq=await c.readSchema(c.fixture('before.parquet'));pq.metadata.created_by=marker;pq.metadata.key_value_metadata=[{key:marker,value:marker}];
+  assert.ok(!c.encodeBaseline(pq).includes(marker));assert.ok(!c.encodeBaseline(pq).includes('before.parquet'));
+});
+test('baseline validation rejects unknown keys, false provenance, reports, duplicates, oversized and malformed input',async()=>{
+  const c=runtime(),s=await c.readSchema(csv('id,type\n1,demo\n')),good=JSON.parse(c.encodeBaseline(s)),change=fn=>{const d=structuredClone(good);fn(d);assert.throws(()=>c.restoreBaseline(d))};
+  for(const alter of [d=>d.version++,d=>d.kind='report',d=>d.format='unknown',d=>d.source='declared',d=>d.format='parquet',d=>d.inference.sampleLimit=3,
+    d=>d.inference.hasHeader=false,d=>d.inference.sampledRows=-1,d=>d.inference.sampledRows=24000,d=>d.inference.complete='yes',
+    d=>d.inference.headerMode='guess',d=>d.inference.delimiter=',,',d=>d.fields[0].observedNull='true',
+    d=>d.fields[0].fieldId=7,d=>d.fields[0].type='LIST',d=>d.fields[0].name='',d=>d.fields[0].name='a'.repeat(8193),
+    d=>d.fields.push(d.fields[0]),d=>d.fields[0].raw={},d=>d.preview=[],d=>d.filename='foo',d=>Object.defineProperty(d,'__proto__',{enumerable:true,value:{evil:1}})])change(alter);
+  assert.throws(()=>c.restoreBaseline(c.buildJsonReport(c.diffSchemas(s,s))));
+  await assert.rejects(c.readBaseline(csv('{','wrong.schema.json')));
+  let reads=0;await assert.rejects(c.readBaseline({size:8*1024*1024+1,text(){reads++;return '{}'}}));assert.equal(reads,0);
+  assert.throws(()=>c.makeBaseline({...s,fields:Array(10001).fill(s.fields[0])}));
+  const declared=JSON.parse(c.encodeBaseline(await c.readSchema(c.fixture('integer-logical.parquet'))));
+  const integer=declared.fields.find(f=>f.definition.logical_type?.type==='INTEGER');
+  integer.definition.logical_type.isSigned='yes';assert.throws(()=>c.restoreBaseline(declared));
+});
+test('baseline can retain legitimate prototype-like and punctuation-bearing names without merging paths',async()=>{
+  const c=runtime(),s=await c.readSchema(csv('__proto__,constructor,a.b,display[0]\n1,2,3,4\n'));
+  const restored=c.restoreBaseline(JSON.parse(c.encodeBaseline(s)));
+  assert.equal(restored.fields.length,4);assert.equal(c.diffSchemas(s,restored).summary.changed,0);
+  assert.equal({}.polluted,undefined);
+});
+test('position signal detects inversions separately from insertion/deletion shifts, including CSV↔TSV and baselines',async()=>{
+  const c=runtime(),read=(names,tsv=false)=>c.readSchema(csv(names.join(tsv?'\t':',')+'\n'+names.map(()=>1).join(tsv?'\t':',')+'\n',tsv?'next.tsv':'before.csv'));
+  const base=await read(['invoice_id','net_yen','tax_yen']),swapped=await read(['invoice_id','tax_yen','net_yen'],true);
+  for(const left of [base,c.restoreBaseline(JSON.parse(c.encodeBaseline(base)))]){
+    const d=c.diffSchemas(left,swapped);assert.equal(d.summary.changed,0);assert.equal(d.summary.impacts.review,0);
+    assert.deepEqual(plain(d.columnOrder),{kind:'reordered',columns:[{name:'tax_yen',before:3,after:2,kind:'reordered'},{name:'net_yen',before:2,after:3,kind:'reordered'}]});
+    assert.deepEqual(plain(c.buildJsonReport(d).columnOrder),plain(d.columnOrder));assert.match(c.buildMarkdownReport(d),/Column order changed[\s\S]*tax_yen \| 3 \| 2/);
+  }
+  for(const [a,b] of [[base,await read(['batch','invoice_id','net_yen','tax_yen'])],[base,await read(['net_yen','tax_yen'])]]){
+    const d=c.diffSchemas(a,b);assert.equal(d.columnOrder.kind,'shifted');assert.ok(d.columnOrder.columns.every(x=>x.kind==='shifted'));
+  }
+  const mixed=c.diffSchemas(await read(['a','b','c','d']),await read(['new','b','a','c','d']));
+  assert.equal(mixed.columnOrder.kind,'reordered');assert.deepEqual(plain(mixed.columnOrder.columns.map(x=>[x.name,x.kind])),[['a','reordered'],['c','shifted'],['d','shifted']]);
+  assert.equal(c.diffSchemas(base,await read(['invoice_id','net_yen','tax_yen','batch'])).columnOrder,null);
+});
+test('positions are not judged for headerless/ambiguous CSV, JSON key order, or Parquet field order',async()=>{
+  const c=runtime(),names=await c.readSchema(csv('id,amount\n1,2\n')),json=await c.readSchema(csv('{"amount":2,"id":1}','a.jsonl'));
+  const candidates=[await c.readSchema(csv('id,id\n1,2\n')),await c.readSchema(csv('id,\n1,2\n')),await c.readSchema(csv('id\n1,2\n')),await c.readSchema(c.fixture('before.parquet')),json];
+  c.inferenceSettings.headerMode='no';candidates.push(await c.readSchema(csv('3,2\n1,2\n')));
+  for(const s of candidates){assert.equal(c.compareColumnOrder(names,s),null);assert.ok(!Object.hasOwn(c.buildJsonReport(c.diffSchemas(names,s)),'columnOrder'))}
+  assert.equal(c.compareColumnOrder(json,await c.readSchema(csv('{"id":1,"amount":2}','b.jsonl'))),null);
+});
+test('a rejected or stale baseline never replaces a newer selection or the previous valid comparison',async()=>{
+  const c=runtime(),s=await c.readSchema(csv('id\n1\n')),data=c.encodeBaseline(s);
+  c.state.before=ready();c.state.after=ready();const existing=c.state.before;
+  const diff=c.diffSchemas(s,s);c.lastDiff=diff;
+  await c.setFile('before',csv('{}','bad.schema.json'));assert.equal(c.state.before,existing);assert.equal(c.lastDiff,diff);
+  const pending=deferred(),slow={name:'baseline.schema.json',size:data.length,text:()=>pending.promise};
+  const loading=c.setFile('before',slow);assert.equal(c.canSwap(),false);assert.equal(c.comparable(),false);
+  const newFile=csv('id\n2\n','later.csv');await c.setFile('before',newFile);pending.resolve(data);await loading;
+  assert.equal(c.state.before.file,newFile);assert.equal(c.state.before.schema.isBaseline,undefined);
+  await c.setFile('before',csv(data,'saved.schema.json'));assert.equal(c.state.before.schema.isBaseline,true);assert.equal(c.comparable(),true);
+});
+test('reject inconsistent identities and constraints in declared snapshots, including nested parent paths',async()=>{
+  const c=runtime(),schema=await c.readSchema(c.fixture('nested-before.parquet')),good=JSON.parse(c.encodeBaseline(schema));
+  for(const alter of [
+    d=>d.fields[0].path='not_the_name',d=>d.fields[0].depth=1,d=>d.fields[0].role='key',
+    d=>d.fields.find(f=>f.depth>0).path='non_parent.child',
+    d=>d.fields[0].definition={type:'INT32',group:false,converted_type:'DECIMAL',scale:9,precision:2},
+    d=>d.fields[0].definition={type:'INT32',group:false,converted_type:'DECIMAL',scale:0},
+    d=>d.fields[0].definition={type:'INT32',group:false,converted_type:'DECIMAL',precision:10,scale:2,logical_type:{type:'DECIMAL',precision:10,scale:3}}
+  ]){const doc=structuredClone(good);alter(doc);assert.throws(()=>c.restoreBaseline(doc))}
+});
+test('positional evidence uses identical names only and does not mistake a confirmed rename for insertion/deletion',async()=>{
+  const c=runtime(),before=await c.readSchema(csv('acct_id,total\n1,2\n')),after=await c.readSchema(csv('total,account_id\n2,1\n'));
+  const automatic=c.diffSchemas(before,after),confirmed=c.applyConfirmedRenames(automatic,new Map([['acct_id','account_id']]));
+  assert.equal(confirmed.summary.added,0);assert.equal(confirmed.summary.removed,0);
+  for(const d of [automatic,confirmed]){
+    assert.equal(d.columnOrder.kind,'shifted');assert.deepEqual(plain(d.columnOrder.columns),[{name:'total',before:2,after:1,kind:'shifted'}]);
+    assert.equal(c.orderLabel(d,d.columnOrder.kind),'Shared columns changed position');
+    assert.doesNotMatch(c.buildMarkdownReport(d),/shifted by added|shifted after columns/i);
+  }
+});
+for(const valid of [true,false])test('inference edits during baseline validation: '+(valid?'selected baseline wins':'retained file uses the new setting'),async()=>{
+  const c=runtime();vm.runInContext(section('    let settingsRevision=0;', "    $('#sampleRowsSelect').addEventListener"),c);
+  const old=csv('id,amount\n1,2\n','old.csv');await c.setFile('before',old);
+  const json=c.encodeBaseline(c.state.before.schema),gate=deferred();
+  const load=c.setFile('before',{name:'later.schema.json',size:json.length,text:()=>gate.promise});
+  c.inferenceSettings.headerMode='no';await c.reloadInferred('delimited');gate.resolve(valid?json:'{}');await load;
+  const s=c.state.before.schema;assert.equal(c.state.before.file.name,valid?'later.schema.json':'old.csv');assert.equal(s.metadata.has_header,valid);
+  assert.equal(s.metadata.header_mode,valid?'yes':'no');
+});
+test('legacy converted DECIMAL can omit its default zero scale without altering the original definition',()=>{
+  const c=runtime(),raw={name:'amount',type:'INT32',repetition_type:'OPTIONAL',converted_type:'DECIMAL',precision:9};
+  const field=c.normalizeNode({element:raw},'amount',0);
+  const original={format:'parquet',source:'declared',metadata:{},fields:[field]};
+  const text=c.encodeBaseline(original),restored=c.restoreBaseline(JSON.parse(text));
+  assert.ok(!Object.hasOwn(JSON.parse(text).fields[0].definition,'scale'));
+  assert.equal(restored.fields[0].decimalSignature,field.decimalSignature);
+  assert.equal(c.diffSchemas(restored,original).summary.changed,0);
 });
