@@ -9,7 +9,7 @@ test('existing build block is unique and the last Help scroll-body item',()=>{
  assert.ok(end>start);const body=help.slice(start,end);
  const about=body.match(/<section class="build-section">([\s\S]+?)<\/section>\s*$/);
  assert.ok(about,'About is the last Help body section');
- assert.match(about[1],/<details class="build-details">[\s\S]+data-i18n="buildInfo"/);
+ assert.match(about[1],/<details data-bk-about class="build-details">[\s\S]+data-i18n="buildInfo"/);
  assert.match(about[1],/<dl class="about-list">[\s\S]+id="buildVersion"[\s\S]+MIT License[\s\S]+id="builtAt"/);
  assert.match(about[1],/hyparquet 1\.30\.0/);
  assert.match(about[1],/Copyright \(c\) Hyperparam/);

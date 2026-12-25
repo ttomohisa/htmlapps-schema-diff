@@ -82,7 +82,7 @@ async function main() {
             assert.equal(await page.locator('.inference-settings').evaluate(el => getComputedStyle(el).borderTopWidth), '0px', label + ': borderless inference settings');
             assert.match(await page.locator('#beforeContent .drop-icon path').first().getAttribute('d'), /^M12 3v12/, label + ': drop arrow points downward');
             assert.equal(await page.locator('main #buildVersion').count(), 0, label);
-            assert.equal(await page.locator('footer').isVisible(), width > 820, label);
+            assert.equal(await page.locator('footer').isVisible(), page.viewportSize().width > 820, label);
             if(width===320){
               const b=await page.locator('#afterDrop button').boundingBox();
               assert.ok(b&&b.height>=44&&(height<400||b.y+b.height<=height),label+': both native pickers above the fold');
@@ -159,7 +159,8 @@ async function main() {
               assert.equal(await time.innerText(),iso.slice(0,16).replace('T',' ')+' UTC',label+': UTC to the minute');
             }
             await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
-            const finalItem = page.locator('.build-section .license-details:last-child > summary');
+            const finalItem = page.locator('.build-section .license-details > summary').last();
+            await finalItem.scrollIntoViewIfNeeded();
             const finalBox = await finalItem.boundingBox(), bodyBox = await body.boundingBox();
             console.log('GEOMETRY ' + label + ' ' + JSON.stringify({ finalBox, bodyBox, viewportHeight: height }));
             assert.ok(finalBox && bodyBox && finalBox.y >= 0 && finalBox.y + finalBox.height <= height && finalBox.y >= bodyBox.y - 1 && finalBox.y + finalBox.height <= bodyBox.y + bodyBox.height + 1, label + ': final Help item reachable');

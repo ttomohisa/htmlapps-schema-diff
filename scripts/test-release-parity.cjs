@@ -8,7 +8,13 @@ const root = path.resolve(__dirname, '..');
 const readable = fs.readFileSync(path.join(root, 'dist/index.html'));
 const alias = fs.readFileSync(path.join(root, 'schema-diff.html'));
 const wrapper = fs.readFileSync(path.join(root, 'dist/index.self-extract.html'), 'utf8');
-const normalize = value => value.toString('utf8').replace(/\r\n/g, '\n').replace(/"generatedAtUtc":"[^"]+"/, '"generatedAtUtc":"BUILD_TIME"');
+function normalizeAboutBuild(value) {
+  return value.replace(/ data-built="\d{4}-\d\d-\d\d \d\d:\d\d UTC" data-revision="(?:[a-f0-9]{40})?"/g, ' data-built="BUILD_TIME" data-revision=""')
+    .replace(/(https:\/\/github\.com\/ttomohisa\/htmlapps-schema-diff)\/tree\/[0-9a-f]{40}(?=["<])/g, '$1')
+    .replace(/(<span data-bk-en>Built<\/span><\/dt><dd>)\d{4}-\d\d-\d\d \d\d:\d\d UTC<\/dd>/g, '$1BUILD_TIME</dd>');
+}
+
+const normalize = value => normalizeAboutBuild(value.toString('utf8')).replace(/\r\n/g, '\n').replace(/"generatedAtUtc":"[^"]+"/, '"generatedAtUtc":"BUILD_TIME"');
 assert.equal(normalize(alias), normalize(readable), 'Rebuild and copy dist/index.html to schema-diff.html; only build time may differ.');
 const payload = wrapper.match(/<script id="self-extract-payload" type="application\/octet-stream">([A-Za-z0-9+/=\s]+)<\/script>/);
 assert.ok(payload, 'Self-extract payload exists');
