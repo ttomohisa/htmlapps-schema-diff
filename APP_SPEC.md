@@ -3,6 +3,7 @@
 ## Status
 
 - Current version: `v1.2.0`
+- The expanded **About this app** section is unreleased. The tracked HTML and GitHub Pages can include changes made after the v1.2.0 release without a version increase.
 - Release pipeline: a validated, version-increasing push to `main` publishes a GitHub Release tagged at that commit. PR and manual validation runs do not publish.
 - Supported inputs: Apache Parquet, CSV, TSV, JSONL, NDJSON and saved Schema Diff baselines
 - Processing: fully local in the browser
@@ -522,10 +523,12 @@ Initial schema loading remains metadata-only. Row-group/page data is read only a
 - Hide only the informational page footer at the existing smartphone breakpoint (820px); preserve functional bottom navigation/actions and Help controls.
 - The existing build-information disclosure is the final item inside the scrollable Help body, retaining its metadata IDs, population, and desktop/mobile availability.
 
-## Offline application information
+## Offline application information (unreleased)
 
-- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the app license and the configured GitHub link. At 820 CSS pixels or less hide the informational footer, preserving controls and operational notices.
+- Keep the app title, language switch and Help in the header. Use the desktop footer for the version, the same **本体ライセンス / App license** label as Help and the configured GitHub link. At 820 CSS pixels or less hide the informational footer, preserving controls and operational notices.
 - Finish Help with a collapsed **アプリ情報 / About this app** section. Show the same release version, a UTC build timestamp and the original license. Keep the source address readable offline. A repository link opens only at the user's request.
+- Show the app license from `LICENSE` and the hyparquet license from `THIRD_PARTY_NOTICES.md` once each. Localize the parser description, retain the upstream attribution and original English license texts, and keep Markdown formatting out of the UI.
+- A clean Git build links to the checked-out commit. The tracked `schema-diff.html` records the clean source commit used to build it, before the HTML itself is committed. Pages and release builds record their own checkout. With uncommitted build inputs or no Git metadata, use the repository URL and omit the revision.
 - Copy only the public app name, version, build time, variant and source revision when available. If clipboard access fails, offer the same text for manual copying. Never read the clipboard or include file paths or user input in this operation.
-- Test both languages with a keyboard, a narrow viewport and a clean offline browser. Verify the last line of the license is reachable, Escape closes Help and keyboard focus returns to the trigger.
+- Test both languages offline at desktop size, 320px width and 393 × 252. Open the last disclosure by keyboard and reach the final line of each license by scrolling the Help body alone. Escape closes Help and keyboard focus returns to the trigger.
 - Keep `src/app-info.json` aligned with `LICENSE`, the repository configuration and the actual distributed components. The builder reads these files locally through `scripts/expand-app-info.ps1`. Review the original attribution, license, notice, applicable source and distribution terms before changing a component or its recorded digest. Bundled text hashes use UTF-8 without BOM, trimmed and with LF line endings.

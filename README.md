@@ -48,6 +48,8 @@ Open the [GitHub Pages app](https://ttomohisa.github.io/htmlapps-schema-diff/). 
 
 `schema-diff.html` is the tracked standalone file. The `dist/index.html` and `dist/index.self-extract.html` files are created **by the build** and are not present in a fresh source checkout. The gzip self-extracting variant requires browser support for `DecompressionStream`. No local web server is needed.
 
+GitHub Pages and the tracked HTML include [unreleased changes](CHANGELOG.md#unreleased) to **About this app**. Both still display v1.2.0. The v1.2.0 downloads on GitHub Releases predate these changes.
+
 ### Build it yourself (advanced)
 
 1. Download or clone this repository on Windows 10/11.
@@ -69,7 +71,7 @@ Schema Diff currently has no package entries in `dependencies.json`; the Parquet
 
 Only the interface language is remembered when local storage is available. Reloading clears the selected files, inference settings, comparison and any confirmed rename pairs. Save a report first if you need a record. Markdown and JSON comparison reports are exports, not projects you can restore. A separately saved baseline can be loaded as an input; it does not restore a whole comparison.
 
-Open **How to use and notes** for format limits and privacy notes. The final **About this app** section lists the version, MIT license, and build time in UTC.
+Open **How to use & notes** for format limits and privacy notes. Expand **About this app** at the bottom to check the source, read the licenses or copy version info.
 
 ### Save a baseline for another comparison
 
@@ -207,7 +209,7 @@ Build the release artifacts with:
 .\build-standalone.bat
 ```
 
-Use Node.js 22 or newer for the dependency-free runtime regressions. After changing source, build and refresh the tracked download alias with `Copy-Item dist/index.html schema-diff.html`, then run `scripts/check-repository.ps1`. The check rejects a stale alias (ignoring only its build timestamp) and tests the source, readable HTML, alias, and restored self-extract payload.
+Use Node.js 22 or newer for the runtime tests. To refresh the tracked download, commit the source changes first. Build from that clean checkout, run `Copy-Item dist/index.html schema-diff.html`, then run `./scripts/check-repository.ps1` and commit the HTML separately. The check verifies the source links and requires a revision in the tracked file. It compares the two readable files apart from their build times and source revisions, then checks that the self-extracting file restores the exact readable build.
 
 For a browser check of the downloaded files, follow [Offline verification](VERIFY_OFFLINE.md).
 
@@ -261,4 +263,8 @@ Licensed under the [MIT License](LICENSE).
 
 ## Version and licensing
 
-In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.
+**About this app** shows the version, UTC build time and source address offline. **Full license text** contains the app’s MIT license. **Libraries and licenses** explains the parsers and includes the original hyparquet license and attribution.
+
+**Copy version info** copies the app name, version, build time and source commit when available. If the browser blocks copying, copy the selected text manually. The text excludes your files and filenames.
+
+The tracked HTML identifies the source commit used to generate it. Pages and new releases identify the commit built by GitHub Actions, so the timestamps and revisions can differ. A local build with uncommitted build inputs or without Git metadata links to the repository and omits the revision.

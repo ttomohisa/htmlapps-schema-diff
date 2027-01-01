@@ -59,12 +59,15 @@ $sourceLink = ''
 if ($source) {
     $sourceLink = '<a data-bk-source href="' + (Encode-Info $source) + '" rel="noopener noreferrer" target="_blank">' + (Encode-Info $source) + '</a>'
 }
-$notices = @()
-if ($settings.includeNotices) {
-    $content = Read-InfoFile 'THIRD_PARTY_NOTICES.md'
-    $content = [regex]::Replace($content, '(?s)<!--\s*TEMPLATE:BEGIN\s*-->.*?<!--\s*TEMPLATE:END\s*-->', '').Trim()
-    $notices += '<pre>' + (Encode-Info $content) + '</pre>'
-}
+# Keep the localized description in Help and embed only the original license from the notice.
+$content = Read-InfoFile 'THIRD_PARTY_NOTICES.md'
+$blocks = [regex]::Matches($content, '(?s)<!-- HYPARQUET:LICENSE:BEGIN -->(.*?)<!-- HYPARQUET:LICENSE:END -->')
+if ($blocks.Count -ne 1) { throw 'Expected one hyparquet license in THIRD_PARTY_NOTICES.md' }
+$hyparquet = $blocks[0].Groups[1].Value.Trim()
+if ((Read-InfoHash $hyparquet) -ne $settings.hyparquetLicenseSha256) { throw 'Review changed hyparquet license in THIRD_PARTY_NOTICES.md' }
+if ($content -cnotmatch '(?m)^- Upstream commit: `([a-f0-9]{40})`$') { throw 'Missing hyparquet upstream commit' }
+$upstream = 'https://github.com/hyparam/hyparquet/tree/' + $Matches[1]
+$notices = @('<pre class="license-text" lang="en">' + (Encode-Info $hyparquet) + '</pre>')
 foreach ($entry in $settings.bundled) {
     $file = [string]$entry.file
     if ($file -notmatch '^licenses/[A-Za-z0-9_./-]+$' -or $file.Contains('..')) { throw "Unexpected license path: $file" }
@@ -72,7 +75,9 @@ foreach ($entry in $settings.bundled) {
     if ((Read-InfoHash $body) -ne $entry.sha256) { throw "Review changed license text: $file" }
     $notices += '<details><summary>' + (Encode-Info $entry.name) + '</summary><pre>' + (Encode-Info $body) + '</pre></details>'
 }
-if (!$Template.Contains('<!--BK:VERSION-->') -or !$Template.Contains('data-bk-license')) { throw 'Missing offline app information markers' }
+foreach ($marker in @('VERSION', 'LICENSE', 'ORIGINAL', 'NOTICES', 'UPSTREAM', 'SOURCELINK', 'REV')) {
+    if (!$Template.Contains("<!--BK:$marker-->")) { throw "Missing offline app information marker: $marker" }
+}
 $values = [ordered]@{
     'NAME' = Encode-Info $cfg.name
     'VERSION' = Encode-Info $version
@@ -83,6 +88,7 @@ $values = [ordered]@{
     'REV' = Encode-Info $revision
     'VARIANT' = Encode-Info $Variant
     'SOURCELINK' = $sourceLink
+    'UPSTREAM' = Encode-Info $upstream
     'NOTICES' = $notices -join "`n"
     'ORIGINAL' = Encode-Info $license
 }

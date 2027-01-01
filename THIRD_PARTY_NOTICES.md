@@ -8,6 +8,8 @@ Schema extraction uses the Parquet footer/metadata path. Since v0.8.1, Schema Di
 - Upstream commit: `f01340277ec2d4ad2e96a7629c30d04fb54a9e15`
 - License: MIT
 
+<!-- HYPARQUET:LICENSE:BEGIN -->
+
 The MIT License (MIT)
 
 Copyright (c) Hyperparam
@@ -17,3 +19,5 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+<!-- HYPARQUET:LICENSE:END -->

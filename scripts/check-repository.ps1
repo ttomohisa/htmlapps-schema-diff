@@ -29,8 +29,10 @@ $required = @(
   "docs\WEBRTC_QR_PAIRING.ja.md",
   "examples\dependencies.webrtc-qr.json",
   "src\index.template.html",
+  "src\app-info.json",
   "build-standalone.ps1",
   "scripts\build-self-extract.ps1",
+  "scripts\expand-app-info.ps1",
   "scripts\check-powershell-syntax.ps1",
   "scripts\dependency-tools.ps1",
   "scripts\check-dependency-updates.ps1",
@@ -149,6 +151,7 @@ for ($index = $selfExtractBuilderStart; $index -lt $selfExtractBuilderBytes.Leng
 $buildCompatibilityFiles = @(
   "build-standalone.ps1",
   "scripts\build-self-extract.ps1",
+  "scripts\expand-app-info.ps1",
   "scripts\check-powershell-syntax.ps1",
   "scripts\verify-standalone.ps1",
   "scripts\verify-self-extract.ps1",

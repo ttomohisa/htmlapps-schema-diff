@@ -4,6 +4,8 @@
 
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
 - Add a version-only copy action with a manual fallback when clipboard access is denied.
+- Show each original MIT license once in Help, with a localized explanation of the hyparquet code. Use the same Japanese app license label in Help and the desktop footer.
+- Include the source commit in the tracked HTML’s source link and copied version details. Check the revision and link before comparing builds.
 
 ## v1.2.0 - 2026-12-24
 
