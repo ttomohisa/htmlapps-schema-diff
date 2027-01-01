@@ -6,6 +6,10 @@ const config=JSON.parse(read('app.config.json')),v=config.version;
 const ja=read('README.ja.md'),en=read('README.md'),spec=read('APP_SPEC.md');
 const notes=read('THIRD_PARTY_NOTICES.md'),source=read('src/index.template.html');
 const release=read('.github/workflows/release.yml'),changes=read('CHANGELOG.md');
+const offline=read('VERIFY_OFFLINE.md');
+const dictionary=source.match(/const translations\s*=\s*(\{[\s\S]*?\n\s*\}\});/)?.[1];
+assert.ok(dictionary,'Locate the application translations');
+const translations=require('node:vm').runInNewContext('('+dictionary+')');
 assert.match(v,/^\d+\.\d+\.\d+$/);
 assert.ok(en.includes('Version: v'+v),'English README version');
 assert.ok(ja.includes('バージョン: v'+v),'Japanese README version');
@@ -15,6 +19,11 @@ assert.ok(!spec.includes('Release status: formal release'),'Do not claim unpubli
 assert.ok(release.includes('push:')&&release.includes('branches: [main]'),'Release trigger');
 assert.ok(release.includes("github.event_name == 'push'")&&release.includes("github.ref == 'refs/heads/main'"),'Only a main push can publish');
 for(const [name,doc] of [['EN',en],['JA',ja]]){
+  const labels=translations[name.toLowerCase()];
+  for(const key of ['helpTitle','buildInfo','licenseTextTitle','parserInfo']){
+    assert.ok(doc.includes(labels[key]),name+' README missing UI label: '+labels[key]);
+    assert.ok(offline.includes(labels[key]),'Offline instructions missing UI label: '+labels[key]);
+  }
   assert.ok(doc.includes('schema-diff.html'),'Tracked offline HTML documented: '+name);
   assert.ok(doc.includes('dist/index.html')&&/(build|generated|生成)/i.test(doc),'Build-only dist documented: '+name);
   assert.ok(doc.includes(name==='EN'?'assets/screenshot-en.png':'assets/screenshot.png'),'Representative local screenshot: '+name);

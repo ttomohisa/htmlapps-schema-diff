@@ -5,17 +5,38 @@ const path = require('node:path');
 const { gunzipSync } = require('node:zlib');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
+const { repository } = require('../app.config.json');
+const project = `https://github.com/${repository.owner}/${repository.name}`;
 const readable = fs.readFileSync(path.join(root, 'dist/index.html'));
 const alias = fs.readFileSync(path.join(root, 'schema-diff.html'));
 const wrapper = fs.readFileSync(path.join(root, 'dist/index.self-extract.html'), 'utf8');
-function normalizeAboutBuild(value) {
-  return value.replace(/ data-built="\d{4}-\d\d-\d\d \d\d:\d\d UTC" data-revision="(?:[a-f0-9]{40})?"/g, ' data-built="BUILD_TIME" data-revision=""')
-    .replace(/(https:\/\/github\.com\/ttomohisa\/htmlapps-schema-diff)\/tree\/[0-9a-f]{40}(?=["<])/g, '$1')
-    .replace(/(<span data-bk-en>Built<\/span><\/dt><dd>)\d{4}-\d\d-\d\d \d\d:\d\d UTC<\/dd>/g, '$1BUILD_TIME</dd>');
+
+function normalize(value, file) {
+  const html = value.toString('utf8').replace(/\r\n/g, '\n');
+  const metadata = html.match(/<div data-bk-info [^>]*data-built="([^"]*)" data-revision="([^"]*)"/);
+  assert.ok(metadata, file + ': missing build information');
+  const [, built, revision] = metadata;
+  const timestamp = html.match(/"generatedAtUtc":"([^"]+)"/)?.[1];
+  assert.equal(built, new Date(timestamp).toISOString().slice(0, 16).replace('T', ' ') + ' UTC', file + ': build time');
+
+  // The tracked download is committed after its source. Only local builds with
+  // uncommitted inputs or no Git metadata may omit their source revision.
+  const tracked = file === 'schema-diff.html';
+  const ci = process.env.GITHUB_ACTIONS === 'true';
+  if (tracked || ci || revision) assert.match(revision, /^[a-f0-9]{40}$/, file + ': build from a clean source commit');
+  if (!tracked && ci) assert.equal(revision, process.env.GITHUB_SHA, file + ': expected the Actions checkout');
+  const url = revision ? `${project}/tree/${revision}` : project;
+  const source = html.match(/<a data-bk-source href="([^"]+)"[^>]*>([^<]+)<\/a>/);
+  assert.equal(source?.[1], url, file + ': source link');
+  assert.equal(source[2], url, file + ': offline source address');
+
+  return html.replace(`"generatedAtUtc":"${timestamp}"`, '"generatedAtUtc":"BUILD_TIME"')
+    .replace(`data-built="${built}" data-revision="${revision}"`, 'data-built="BUILD_TIME" data-revision=""')
+    .replace(source[0], source[0].replaceAll(url, project));
 }
 
-const normalize = value => normalizeAboutBuild(value.toString('utf8')).replace(/\r\n/g, '\n').replace(/"generatedAtUtc":"[^"]+"/, '"generatedAtUtc":"BUILD_TIME"');
-assert.equal(normalize(alias), normalize(readable), 'Rebuild and copy dist/index.html to schema-diff.html; only build time may differ.');
+assert.equal(normalize(alias, 'schema-diff.html'), normalize(readable, 'dist/index.html'),
+  'Rebuild and copy dist/index.html to schema-diff.html. Only build time and verified source metadata may differ.');
 const payload = wrapper.match(/<script id="self-extract-payload" type="application\/octet-stream">([A-Za-z0-9+/=\s]+)<\/script>/);
 assert.ok(payload, 'Self-extract payload exists');
 const restored = gunzipSync(Buffer.from(payload[1], 'base64'));

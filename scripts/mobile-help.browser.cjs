@@ -5,8 +5,62 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
+const config = require('../app.config.json');
 const buildSelector = '.build-section > .build-details';
+const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/\r\n/g, '\n').trim();
+const appLicense = read('LICENSE');
+const notices = read('THIRD_PARTY_NOTICES.md');
+const hyparquetLicense = notices.split('<!-- HYPARQUET:LICENSE:BEGIN -->')[1].split('<!-- HYPARQUET:LICENSE:END -->')[0].trim();
+const upstream = notices.match(/^- Project: (\S+)$/m)[1] + '/tree/' + notices.match(/^- Upstream commit: `([0-9a-f]{40})`$/m)[1];
 
+async function checkVersionCopy(page, language, label) {
+  const about = page.locator(buildSelector);
+  const revision = await about.locator('[data-bk-info]').getAttribute('data-revision');
+  const source = about.locator('[data-bk-source]');
+  const project = `https://github.com/${config.repository.owner}/${config.repository.name}`;
+  const url = revision ? `${project}/tree/${revision}` : project;
+  assert.equal(await source.innerText(), url, label + ': readable source address');
+  assert.equal(await source.getAttribute('href'), url, label + ': source link');
+  const expected = [config.name, 'v' + config.version, await about.locator('#builtAt').innerText(), revision].filter(Boolean).join(' / ');
+  // Test both paths without reading or writing the system clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      async writeText(text) { window.copiedVersion = text; }
+    }});
+  });
+  const copy = about.getByRole('button', { name: language === 'ja' ? 'バージョン情報をコピー' : 'Copy version info', exact: true });
+  const manual = about.locator('[data-bk-select]');
+  await copy.press('Enter');
+  assert.equal(await page.evaluate(() => window.copiedVersion), expected, label + ': only public version info');
+  assert.equal(await about.locator('[role="status"]').innerText(), language === 'ja' ? 'コピーしました' : 'Copied', label);
+  assert.equal(await manual.isVisible(), false, label + ': no manual field on success');
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('denied'); }; });
+  await copy.press('Enter');
+  await manual.waitFor({ state: 'visible' });
+  assert.equal(await manual.inputValue(), expected, label + ': identical manual copy');
+  assert.ok(await manual.evaluate(el => document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length),
+    label + ': manual copy is focused and selected');
+  await page.evaluate(() => { delete navigator.clipboard; delete window.copiedVersion; });
+}
+
+async function checkLicense(pre, original, label) {
+  assert.equal(await pre.innerText(), original, label + ': full original license');
+  assert.ok(original.endsWith('SOFTWARE.'));
+  // Measure the final word itself. Scrolling the <pre> or the page would mask a clipped Help body.
+  const visible = await pre.evaluate(el => {
+    const body = el.closest('.dialog-body');
+    const bounds = body.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.setStart(el.lastChild, el.lastChild.length - 'SOFTWARE.'.length);
+    body.scrollTop += range.getBoundingClientRect().bottom - bounds.bottom + 12;
+    const line = range.getBoundingClientRect();
+    return bounds.top >= 0 && bounds.bottom <= innerHeight && line.width > 0 && line.height > 0
+      && line.top >= bounds.top && line.bottom <= bounds.bottom
+      && line.left >= bounds.left && line.right <= bounds.right && el.scrollHeight <= el.clientHeight + 1;
+  });
+  assert.ok(visible, label + ': SOFTWARE. reachable by scrolling only the Help body');
+}
 
 async function prepareApp(page, width, label) {
   assert.equal(await page.locator('#mobileCompareBar').isVisible(),false,label+': empty comparison action remains hidden');
@@ -45,7 +99,7 @@ async function main() {
     for (const file of ['dist/index.html', 'dist/index.self-extract.html', 'schema-diff.html']) {
       for (const language of ['ja', 'en']) {
         for (const [width, height] of [[1360, 900], [821, 568], [820, 568], [360, 640], [320, 568], [393, 252]]) {
-          const context = await browser.newContext({ viewport: { width, height }, locale: language, reducedMotion: 'reduce' });
+          const context = await browser.newContext({ offline: true, viewport: { width, height }, locale: language, reducedMotion: 'reduce' });
           const page = await context.newPage();
           const errors = [], requests = [];
           page.on('pageerror', error => errors.push(error.message));
@@ -83,6 +137,10 @@ async function main() {
             assert.match(await page.locator('#beforeContent .drop-icon path').first().getAttribute('d'), /^M12 3v12/, label + ': drop arrow points downward');
             assert.equal(await page.locator('main #buildVersion').count(), 0, label);
             assert.equal(await page.locator('footer').isVisible(), page.viewportSize().width > 820, label);
+            if (width > 820) {
+              const text = (await page.locator('footer .footer-meta').innerText()).replace(/\s+/g, ' ');
+              assert.equal(text, `v${config.version} · ${language === 'ja' ? '本体ライセンス' : 'App license'} MIT License`, label);
+            }
             if(width===320){
               const b=await page.locator('#afterDrop button').boundingBox();
               assert.ok(b&&b.height>=44&&(height<400||b.y+b.height<=height),label+': both native pickers above the fold');
@@ -141,29 +199,40 @@ async function main() {
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ': page width');
 
             await page.locator('#helpButton').click();
+            assert.equal(await page.locator('#helpTitle').innerText(), language === 'ja' ? '使い方と注意事項' : 'How to use & notes', label);
             const body = page.locator('#helpDialog .dialog-body');
             assert.ok(await body.evaluate(el => el.lastElementChild.contains(document.querySelector('#buildVersion'))), label + ': build is final body child');
             assert.equal(await page.locator(buildSelector).count(), 1, label);
             assert.equal(await page.locator(buildSelector).isVisible(), true, label);
             for (const id of ['buildVersion', 'builtAt']) assert.equal(await page.locator('#' + id).count(), 1, label);
 
-            if (await page.locator(buildSelector).getAttribute('open') === null) {
-              const summary = page.locator(buildSelector).locator(':scope > summary');
-              await summary.focus();
-              await page.keyboard.press('Enter');
-              assert.equal(await page.locator(buildSelector).getAttribute('open'), '', label);
-              assert.equal(await page.locator('#buildVersion').innerText(), require('../app.config.json').version, label);
-              assert.notEqual(await page.locator('#builtAt').innerText(), '—', label);
-              const time=page.locator('#builtAt'), iso=await time.getAttribute('datetime');
-              assert.ok(iso && !Number.isNaN(Date.parse(iso)),label+': real build date');
-              assert.equal(await time.innerText(),iso.slice(0,16).replace('T',' ')+' UTC',label+': UTC to the minute');
-            }
+            const about = page.locator(buildSelector);
+            assert.equal(await about.getAttribute('open'), null, label + ': initially collapsed');
+            await about.locator(':scope > summary').press('Enter');
+            assert.equal(await about.getAttribute('open'), '', label);
+            assert.equal(await page.locator('#buildVersion').innerText(), config.version, label);
+            assert.equal(await about.locator('[data-i18n="appLicense"]').innerText(), language === 'ja' ? '本体ライセンス' : 'App license', label);
+            assert.equal(await about.locator('[data-i18n="appLicense"] + dd').innerText(), 'MIT License', label);
+            const time=page.locator('#builtAt'), iso=await time.getAttribute('datetime');
+            assert.ok(iso && !Number.isNaN(Date.parse(iso)),label+': real build date');
+            assert.equal(await time.innerText(),iso.slice(0,16).replace('T',' ')+' UTC',label+': UTC to the minute');
+            if ([1360, 320].includes(width)) await checkVersionCopy(page, language, label);
+            await about.locator('[data-bk-license] > summary').press('Enter');
+            await checkLicense(about.locator('[data-bk-license] pre'), appLicense, label + ': app');
+
+            const finalItem = about.locator('summary').last();
             await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
-            const finalItem = page.locator('.build-section .license-details > summary').last();
-            await finalItem.scrollIntoViewIfNeeded();
             const finalBox = await finalItem.boundingBox(), bodyBox = await body.boundingBox();
             console.log('GEOMETRY ' + label + ' ' + JSON.stringify({ finalBox, bodyBox, viewportHeight: height }));
             assert.ok(finalBox && bodyBox && finalBox.y >= 0 && finalBox.y + finalBox.height <= height && finalBox.y >= bodyBox.y - 1 && finalBox.y + finalBox.height <= bodyBox.y + bodyBox.height + 1, label + ': final Help item reachable');
+            await finalItem.press('Enter');
+            await checkLicense(about.locator('[data-bk-notices] pre'), hyparquetLicense, label + ': hyparquet');
+            assert.equal(await about.locator('[data-bk-notices] a').getAttribute('href'), upstream, label + ': upstream commit');
+            const content = await about.innerText();
+            assert.equal(content.match(/Permission is hereby granted/g)?.length, 2, label + ': one grant per license');
+            assert.equal(content.match(/Copyright \(c\) Hyperparam/g)?.length, 1, label + ': single attribution');
+            assert.doesNotMatch(content, /# Third-Party Notices|\*\*hyparquet|- Project:|`[0-9a-f]{40}`/, label);
+            assert.match(content, language === 'ja' ? /hyparquet 1\.30\.0 の一部を改変/ : /adapted from hyparquet 1\.30\.0/, label);
             assert.ok(await body.evaluate(el => el.scrollWidth <= el.clientWidth + 1), label + ': Help width');
             const headerBox = await page.locator('#helpDialog .dialog-header').boundingBox();
             assert.ok(headerBox && headerBox.x >= 0 && headerBox.x + headerBox.width <= width && headerBox.y >= 0 && headerBox.y + headerBox.height <= height, label + ': header visible');

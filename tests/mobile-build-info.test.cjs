@@ -10,9 +10,10 @@ test('existing build block is unique and the last Help scroll-body item',()=>{
  const about=body.match(/<section class="build-section">([\s\S]+?)<\/section>\s*$/);
  assert.ok(about,'About is the last Help body section');
  assert.match(about[1],/<details data-bk-about class="build-details">[\s\S]+data-i18n="buildInfo"/);
- assert.match(about[1],/<dl class="about-list">[\s\S]+id="buildVersion"[\s\S]+MIT License[\s\S]+id="builtAt"/);
+ assert.match(about[1],/<dl class="about-list">[\s\S]+id="buildVersion"[\s\S]+<!--BK:LICENSE-->[\s\S]+id="builtAt"/);
  assert.match(about[1],/hyparquet 1\.30\.0/);
- assert.match(about[1],/Copyright \(c\) Hyperparam/);
+ assert.match(about[1],/data-bk-license[\s\S]+<!--BK:ORIGINAL-->[\s\S]+data-bk-notices[\s\S]+<!--BK:NOTICES-->/);
+ assert.doesNotMatch(about[1],/Permission is hereby granted|Copyright \(c\) Hyperparam/);
  for(const id of ["buildVersion", "builtAt"])assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1);
 });
 test('only the informational footer is hidden at the existing phone breakpoint',()=>{
